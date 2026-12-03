@@ -73,9 +73,22 @@ async function runSync(force = false) {
 }
 
 function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => { /* app still works without it */ });
-  }
+  if (!('serviceWorker' in navigator)) return;
+  // When a new version takes over, reload once so it shows right away
+  // (not on the very first install, when there was no older version).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloading) { reloading = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .then((reg) => {
+      // A pinned app often resumes instead of reloading: look for a new version then too.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    })
+    .catch(() => { /* app still works without it */ });
 }
 
 // --- Routing -------------------------------------------------------------------

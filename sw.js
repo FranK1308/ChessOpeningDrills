@@ -2,7 +2,7 @@
 // App files: try the network first (so updates show up right away), fall back to the saved copy.
 // Lichess requests are never touched here; studies are stored in IndexedDB by the app.
 
-const CACHE = 'drills-v1';
+const CACHE = 'drills-v2';
 const APP_FILES = [
   './',
   './index.html',
@@ -19,7 +19,11 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(APP_FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -40,7 +44,10 @@ self.addEventListener('fetch', (event) => {
     // Pages are cached without their query string, so the login return (./?code=...) maps to the app shell.
     const key = req.mode === 'navigate' ? new Request(url.origin + url.pathname) : req;
     try {
-      const res = await withTimeout(fetch(req), 4000);
+      // no-cache: ask the server every time (cheap when unchanged). Without it the browser reuses
+      // its own copy for up to 10 minutes (GitHub Pages' max-age), which hides new versions.
+      const res = await withTimeout(fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' }), 4000);
+      if (req.mode === 'navigate' && res.redirected) return Response.redirect(res.url, 302);
       if (res.ok) cache.put(key, res.clone());
       return res;
     } catch {
