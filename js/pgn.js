@@ -1,7 +1,7 @@
 // Turns a Lichess study PGN export into chapters the app can drill.
 //
 // Each chapter is one line (see PLAN.md): we follow the main line only.
-// If a chapter has side variations anyway, they are skipped and the chapter is flagged.
+// Any variations in the PGN are skipped silently.
 
 import { Chess } from '../vendor/chess.js';
 
@@ -56,7 +56,6 @@ export function parseChapter(pgn, index = 0) {
     startFen: headers.FEN || null,
     intro: { text: '', shapes: [] },
     moves: [],
-    hasVariations: false,
     error: null,
   };
 
@@ -77,7 +76,7 @@ export function parseChapter(pgn, index = 0) {
 
   let depth = 0;
   for (const tok of tokenize(movetext)) {
-    if (tok.type === '(') { depth++; chapter.hasVariations = true; continue; }
+    if (tok.type === '(') { depth++; continue; }
     if (tok.type === ')') { depth = Math.max(0, depth - 1); continue; }
     if (depth > 0) continue;
 

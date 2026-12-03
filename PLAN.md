@@ -9,7 +9,8 @@ Hosted on **GitHub Pages**.
 - **Login:** "Log in with Lichess" (OAuth), read access to studies only. The login stays on the device.
 - **Pick studies to import:** the app lists all my studies (public and private), and I tick which ones to import.
   Unticked studies are left alone, and nothing is ever changed or deleted on Lichess.
-- **Sync on open:** fetch the study list and re-download only the studies that changed since the last sync.
+- **Sync on open:** download every selected study and compare it with the saved copy; only changed ones are
+  re-read. (Lichess's "last edited" time isn't trusted: it doesn't reliably change on every edit.)
   Offline → use the last synced copy.
 - **Arrows and highlighted squares** drawn in the studies come through with the comments and are shown on the board.
 

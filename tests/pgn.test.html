@@ -55,7 +55,6 @@ const black = `[Event "Leningrad: Main line"]
   check('black: clock command dropped from comment', ch.moves[13].comment === 'The main move.', ch.moves[13].comment);
   check('black: fen chain', ch.moves.every((m, i) => i === 0 || m.fenBefore === ch.moves[i - 1].fenAfter));
   check('black: start is standard position', ch.startFen === new Chess().fen());
-  check('black: no variations', ch.hasVariations === false);
 }
 
 // 2. Multi-chapter export: good chapter, illegal move, unsupported variant.
@@ -116,7 +115,7 @@ try {
   check('live: chapter id', ch.id === 'FFW4aduh', ch.id);
   check('live: custom start position', ch.startFen === '8/8/8/3k4/8/3K4/2B5/7N w - - 0 1', ch.startFen);
   check('live: 33 main-line plies', ch.moves.length === 33, ch.moves.length);
-  check('live: sideline skipped and flagged', ch.hasVariations === true);
+  check('live: sideline skipped (Ne4 is not on the main line)', !ch.moves.some(m => m.san === 'Ne4' && m.ply === 32));
   check('live: final comment', ch.moves[32].san === 'Kf6' && ch.moves[32].comment === '1/2-1/2 Draw by stalemate.', ch.moves[32].comment);
   check('live: final position is stalemate', new Chess(ch.moves[32].fenAfter).isStalemate());
 } catch (e) {

@@ -56,13 +56,13 @@ async function loadState() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 }
 
-async function runSync(force = false) {
+async function runSync() {
   if (!state.auth || syncer.isSyncing()) return;
   state.syncing = { done: 0, total: 0, name: '' };
   state.syncError = null;
   render();
   try {
-    await syncer.sync({ force, onProgress: (p) => { state.syncing = p; render(); } });
+    await syncer.sync({ onProgress: (p) => { state.syncing = p; render(); } });
   } catch (err) {
     state.syncError = err;
   } finally {
@@ -236,7 +236,6 @@ function chapterCard(c) {
   if (comments) notes.push(plural(comments, 'comment'));
   const warnings = [
     c.error ? esc(c.error) : '',
-    c.hasVariations ? 'Has side lines: only the main line is used.' : '',
     !c.error && mine === 0 ? `No ${c.orientation} moves to find in this chapter.` : '',
   ].filter(Boolean);
   const differs = c.lichessOrientation && c.lichessOrientation !== c.orientation;
@@ -332,12 +331,12 @@ function renderAccount() {
         <div class="kv"><span>Last synced</span><span>${last ? esc(ago(last)) : 'never'}</span></div>
       </div>
       <div class="stack">
-        <button class="btn block" id="redownload" ${state.syncing ? 'disabled' : ''}>${state.syncing ? 'Syncing…' : 'Re-download all studies'}</button>
+        <button class="btn block" id="sync" ${state.syncing ? 'disabled' : ''}>${state.syncing ? 'Syncing…' : 'Sync now'}</button>
         <button class="btn block danger" id="logout">Log out</button>
       </div>
-      <p class="hint">Normally only studies you changed on Lichess are downloaded. Re-download fetches everything again.</p>
+      <p class="hint">Drills syncs with Lichess every time you open it.</p>
     </main>`;
-  root.querySelector('#redownload').onclick = () => runSync(true);
+  root.querySelector('#sync').onclick = () => runSync();
   root.querySelector('#logout').onclick = async () => {
     if (!confirm('Log out of Lichess? Imported studies are removed from this device. Your practice history stays.')) return;
     await syncer.logout();
@@ -362,7 +361,7 @@ function statusBar() {
   const err = state.syncError;
   if (state.syncing) {
     const { done, total, name } = state.syncing;
-    const text = total ? `Downloading ${done + 1} of ${total} · ${esc(name)}` : 'Checking Lichess for changes…';
+    const text = total ? `Syncing ${done + 1} of ${total} · ${esc(name)}` : 'Checking Lichess for changes…';
     return `<div class="status busy"><span class="dot"></span><span class="grow">${text}</span></div>`;
   }
   if (err instanceof AuthError) {
