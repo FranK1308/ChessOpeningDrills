@@ -1,0 +1,195 @@
+// Turns a Lichess study PGN export into chapters the app can drill.
+//
+// Each chapter is one line (see PLAN.md): we follow the main line only.
+// If a chapter has side variations anyway, they are skipped and the chapter is flagged.
+
+import { Chess } from '../vendor/chess.js';
+
+// Bump when the parsed shape changes, so cached studies get re-parsed on the next sync.
+export const PARSER_VERSION = 1;
+
+const BRUSHES = { G: 'green', R: 'red', Y: 'yellow', B: 'blue' };
+const SUPPORTED_VARIANTS = new Set(['', 'Standard', 'From Position']);
+
+/** Parse a whole study export (one or more chapters). */
+export function parseStudyPgn(text) {
+  return splitGames(text).map((game, i) => parseChapter(game, i));
+}
+
+/** Split a multi-game PGN into one string per game. */
+export function splitGames(text) {
+  const t = text.replace(/\r\n?/g, '\n').trim();
+  if (!t) return [];
+  // A new game starts with a tag line right after a blank line.
+  return t.split(/\n[ \t]*\n(?=\[\w+ ")/).map((g) => g.trim()).filter(Boolean);
+}
+
+/** Parse one chapter. Never throws: problems are reported in `error`. */
+export function parseChapter(pgn, index = 0) {
+  const { headers, movetext } = splitHeaders(pgn);
+  const chapterUrl = headers.ChapterURL || '';
+  const chapter = {
+    id: (/\/study\/\w+\/(\w+)/.exec(chapterUrl) || [])[1] || `chapter-${index + 1}`,
+    index,
+    name: headers.ChapterName || headers.Event || `Chapter ${index + 1}`,
+    url: chapterUrl,
+    orientation: headers.Orientation === 'black' ? 'black' : 'white',
+    startFen: headers.FEN || null,
+    intro: { text: '', shapes: [] },
+    moves: [],
+    hasVariations: false,
+    error: null,
+  };
+
+  const variant = headers.Variant || '';
+  if (!SUPPORTED_VARIANTS.has(variant)) {
+    chapter.error = `Unsupported variant: ${variant}`;
+    return chapter;
+  }
+
+  let chess;
+  try {
+    chess = chapter.startFen ? new Chess(chapter.startFen) : new Chess();
+  } catch {
+    chapter.error = 'Invalid starting position';
+    return chapter;
+  }
+  if (!chapter.startFen) chapter.startFen = chess.fen();
+
+  let depth = 0;
+  for (const tok of tokenize(movetext)) {
+    if (tok.type === '(') { depth++; chapter.hasVariations = true; continue; }
+    if (tok.type === ')') { depth = Math.max(0, depth - 1); continue; }
+    if (depth > 0) continue;
+
+    if (tok.type === 'comment') {
+      const target = chapter.moves.length ? chapter.moves[chapter.moves.length - 1] : chapter.intro;
+      addComment(target, tok.value);
+      continue;
+    }
+
+    // A move on the main line.
+    const fenBefore = chess.fen();
+    let mv;
+    try {
+      mv = chess.move(cleanSan(tok.value));
+    } catch {
+      mv = null;
+    }
+    if (!mv) {
+      const moveNo = Math.floor(chapter.moves.length / 2) + 1;
+      chapter.error = `Illegal move "${tok.value}" near move ${moveNo}`;
+      break;
+    }
+    chapter.moves.push({
+      ply: chapter.moves.length,
+      san: mv.san,
+      uci: mv.from + mv.to + (mv.promotion || ''),
+      from: mv.from,
+      to: mv.to,
+      color: mv.color === 'w' ? 'white' : 'black',
+      fenBefore,
+      fenAfter: chess.fen(),
+      comment: '',
+      shapes: [],
+    });
+  }
+  return chapter;
+}
+
+/** The moves the user has to find in this chapter (their side, per the chapter's orientation). */
+export function userMoves(chapter) {
+  return chapter.moves.filter((m) => m.color === chapter.orientation);
+}
+
+/**
+ * Position key for the practice record: board, side to move, castling and en passant.
+ * Leaves out the move counters so the same position reached at a different move number matches.
+ */
+export function positionKey(fen) {
+  return fen.split(' ').slice(0, 4).join(' ');
+}
+
+// ---------------------------------------------------------------------------
+
+function splitHeaders(pgn) {
+  const headers = {};
+  const lines = pgn.split('\n');
+  let i = 0;
+  for (; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const m = /^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]$/.exec(line);
+    if (!m) break;
+    headers[m[1]] = m[2].replace(/\\(.)/g, '$1');
+  }
+  return { headers, movetext: lines.slice(i).join('\n') };
+}
+
+function tokenize(s) {
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '{') {
+      const end = s.indexOf('}', i + 1);
+      const stop = end < 0 ? s.length : end;
+      tokens.push({ type: 'comment', value: s.slice(i + 1, stop) });
+      i = stop + 1;
+      continue;
+    }
+    if (c === ';') {
+      const end = s.indexOf('\n', i);
+      const stop = end < 0 ? s.length : end;
+      tokens.push({ type: 'comment', value: s.slice(i + 1, stop) });
+      i = stop;
+      continue;
+    }
+    if (c === '(' || c === ')') { tokens.push({ type: c }); i++; continue; }
+
+    let j = i;
+    while (j < s.length && !/[\s{}();]/.test(s[j])) j++;
+    const word = s.slice(i, j);
+    i = j;
+
+    if (/^\$\d+$/.test(word)) continue; // NAG like $1
+    if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(word)) continue; // result
+    const san = word.replace(/^\d+\.+/, ''); // "1." / "1..." / "1.e4"
+    if (!san || /^\d+$/.test(san)) continue;
+    tokens.push({ type: 'move', value: san });
+  }
+  return tokens;
+}
+
+function cleanSan(san) {
+  return san
+    .replace(/[?!]+$/, '') // annotations like !? or ??
+    .replace(/^0-0-0/, 'O-O-O')
+    .replace(/^0-0/, 'O-O');
+}
+
+/** Pull Lichess arrows/highlights ([%cal], [%csl]) out of a comment, drop other [%...] commands. */
+export function parseComment(raw) {
+  const shapes = [];
+  const text = raw
+    .replace(/\[%(\w+)\s*([^\]]*)\]/g, (_, cmd, arg) => {
+      if (cmd === 'cal' || cmd === 'csl') {
+        for (const part of arg.split(',')) {
+          const m = /^([GRYB])([a-h][1-8])([a-h][1-8])?$/.exec(part.trim());
+          if (m) shapes.push(m[3] ? { brush: BRUSHES[m[1]], orig: m[2], dest: m[3] } : { brush: BRUSHES[m[1]], orig: m[2] });
+        }
+      }
+      return ' ';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { text, shapes };
+}
+
+function addComment(target, raw) {
+  const { text, shapes } = parseComment(raw);
+  const key = 'comment' in target ? 'comment' : 'text';
+  if (text) target[key] = target[key] ? `${target[key]}\n${text}` : text;
+  target.shapes.push(...shapes);
+}

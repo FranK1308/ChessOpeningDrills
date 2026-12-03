@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGN parser tests</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+  .pass { color: #0a7a2f; } .fail { color: #b00020; font-weight: 600; }
+  pre { background: #f4f4f4; padding: 8px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>PGN parser tests</h1>
+<div id="out"></div>
+<script type="module">
+import { parseStudyPgn, userMoves, positionKey, parseComment } from '../js/pgn.js';
+import { Chess } from '../vendor/chess.js';
+
+const out = document.getElementById('out');
+let passed = 0, failed = 0;
+function check(name, cond, detail = '') {
+  const el = document.createElement('div');
+  el.className = cond ? 'pass' : 'fail';
+  el.textContent = `${cond ? 'PASS' : 'FAIL'} ${name}${!cond && detail ? ' : ' + detail : ''}`;
+  out.append(el);
+  cond ? passed++ : failed++;
+}
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// 1. Black repertoire chapter with intro comment, comments, arrows, annotations, 0-0 castling.
+const black = `[Event "Leningrad: Main line"]
+[StudyName "Leningrad"]
+[ChapterName "Main line 7...Qe8"]
+[ChapterURL "https://lichess.org/study/abcd1234/Ch4pter1"]
+[Orientation "black"]
+
+{ Intro: the Leningrad. [%cal Gf7f5] } 1. d4 f5 { Claim e4. [%csl Ge4][%cal Gf5e4,Rd4d5] } 2. g3 Nf6 3. Bg2 g6!? $1 4. Nf3 Bg7 5. 0-0 0-0 6. c4 d6 7. Nc3 Qe8 { The main move. [%clk 0:10:00] } 8. d5 a5 *`;
+{
+  const [ch] = parseStudyPgn(black);
+  check('black: no error', ch.error === null, ch.error);
+  check('black: id from ChapterURL', ch.id === 'Ch4pter1', ch.id);
+  check('black: name', ch.name === 'Main line 7...Qe8');
+  check('black: orientation', ch.orientation === 'black');
+  check('black: 16 plies', ch.moves.length === 16, ch.moves.length);
+  check('black: 8 user moves, all black', userMoves(ch).length === 8 && userMoves(ch).every(m => m.color === 'black'));
+  check('black: intro text', ch.intro.text === 'Intro: the Leningrad.', ch.intro.text);
+  check('black: intro arrow', eq(ch.intro.shapes, [{ brush: 'green', orig: 'f7', dest: 'f5' }]), JSON.stringify(ch.intro.shapes));
+  check('black: comment on f5', ch.moves[1].san === 'f5' && ch.moves[1].comment === 'Claim e4.', ch.moves[1].comment);
+  check('black: shapes on f5', eq(ch.moves[1].shapes, [
+    { brush: 'green', orig: 'e4' }, { brush: 'green', orig: 'f5', dest: 'e4' }, { brush: 'red', orig: 'd4', dest: 'd5' }]),
+    JSON.stringify(ch.moves[1].shapes));
+  check('black: annotation stripped (g6!?)', ch.moves[5].san === 'g6');
+  check('black: 0-0 read as castling', ch.moves[8].san === 'O-O' && ch.moves[9].san === 'O-O' && ch.moves[9].uci === 'e8g8');
+  check('black: clock command dropped from comment', ch.moves[13].comment === 'The main move.', ch.moves[13].comment);
+  check('black: fen chain', ch.moves.every((m, i) => i === 0 || m.fenBefore === ch.moves[i - 1].fenAfter));
+  check('black: start is standard position', ch.startFen === new Chess().fen());
+  check('black: no variations', ch.hasVariations === false);
+}
+
+// 2. Multi-chapter export: good chapter, illegal move, unsupported variant.
+const multi = `[Event "S: A"]
+[ChapterName "A"]
+[ChapterURL "https://lichess.org/study/abcd1234/aaaaaaaa"]
+[Orientation "white"]
+
+1. e4 e5 2. Nf3 *
+
+
+[Event "S: B"]
+[ChapterName "B"]
+[ChapterURL "https://lichess.org/study/abcd1234/bbbbbbbb"]
+
+1. e4 e5 2. Ke3 *
+
+
+[Event "S: C"]
+[ChapterName "C"]
+[Variant "Crazyhouse"]
+
+1. e4 *`;
+{
+  const chs = parseStudyPgn(multi);
+  check('multi: 3 chapters', chs.length === 3, chs.length);
+  check('multi: A ok, 3 plies', chs[0].error === null && chs[0].moves.length === 3);
+  check('multi: B illegal move reported', /Illegal move "Ke3"/.test(chs[1].error || ''), chs[1].error);
+  check('multi: B keeps moves before the error', chs[1].moves.length === 2);
+  check('multi: B default orientation white', chs[1].orientation === 'white');
+  check('multi: C unsupported variant', /Unsupported variant/.test(chs[2].error || ''), chs[2].error);
+  check('multi: C id fallback', chs[2].id === 'chapter-3', chs[2].id);
+}
+
+// 3. Small helpers.
+check('positionKey drops move counters',
+  positionKey('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1') === 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
+check('parseComment ignores bad shape tokens', eq(parseComment('[%cal Gz9a1,Ya1a2] hi').shapes, [{ brush: 'yellow', orig: 'a1', dest: 'a2' }]));
+
+// 4. Live: the public test study on Lichess (custom start position + a sideline).
+try {
+  const pgn = await (await fetch('https://lichess.org/api/study/SPun6S62.pgn?clocks=false&comments=true&variations=true&orientation=true')).text();
+  const [ch] = parseStudyPgn(pgn);
+  check('live: no error', ch.error === null, ch.error);
+  check('live: chapter id', ch.id === 'FFW4aduh', ch.id);
+  check('live: custom start position', ch.startFen === '8/8/8/3k4/8/3K4/2B5/7N w - - 0 1', ch.startFen);
+  check('live: 33 main-line plies', ch.moves.length === 33, ch.moves.length);
+  check('live: sideline skipped and flagged', ch.hasVariations === true);
+  check('live: final comment', ch.moves[32].san === 'Kf6' && ch.moves[32].comment === '1/2-1/2 Draw by stalemate.', ch.moves[32].comment);
+  check('live: final position is stalemate', new Chess(ch.moves[32].fenAfter).isStalemate());
+} catch (e) {
+  check('live: fetch study', false, String(e));
+}
+
+const summary = document.createElement('h2');
+summary.className = failed ? 'fail' : 'pass';
+summary.textContent = `${passed} passed, ${failed} failed`;
+out.prepend(summary);
+window.testResult = { passed, failed };
+</script>
+</body>
+</html>
