@@ -21,7 +21,9 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 ## How my studies are set up
 
 - **One chapter = one line.** There is never more than one move saved in a position, for either side.
-- The chapter's **Orientation** (white/black) = the side I play.
+- **One side per study.** The side I play is the Orientation (white/black) that most of the study's
+  chapters have on Lichess (on a tie: the first chapter's). Chapters set differently on Lichess are
+  overruled and marked in the app, since some orientations on Lichess are set wrong.
 - A chapter may start from a custom position (FEN).
 
 ## Core (build first)
@@ -47,6 +49,9 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 
 ## Later
 
+- **Section-header chapters.** Some chapters are dividers, named like `------ Staunton Gambit ------`.
+  Show them as headings that group the chapters below them, and leave them out of training.
+  (Reminder from 2026-12-04: not handled yet, they currently count as normal lines.)
 - **Mode 3 weighting.** Refine the random picks instead of purely random: some positions come up more often in
   real games, and some lines go deeper than others.
 - Branching lines: several replies saved in one position.

@@ -147,12 +147,14 @@ button.card:active, a.card:active { transform: scale(0.99); }
 }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 
-.side {
-  flex: none; width: 22px; height: 22px; border-radius: 6px;
-  border: 1.5px solid var(--line);
+/* Side the user plays: same look in light and dark mode, so "White" always looks white. */
+.chip {
+  flex: none; display: inline-flex; align-items: center;
+  padding: 3px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.01em;
 }
-.side.white { background: var(--white-piece); }
-.side.black { background: var(--black-piece); }
+.chip.white { background: #f6f4ef; color: #1f2124; border: 1px solid #cfc9bd; }
+.chip.black { background: #1f2124; color: #f6f4ef; border: 1px solid #5d6268; }
 
 .warning { color: var(--warn); font-size: 14px; margin-top: 4px; }
 

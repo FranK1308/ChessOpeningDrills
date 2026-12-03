@@ -6,14 +6,33 @@
 import { Chess } from '../vendor/chess.js';
 
 // Bump when the parsed shape changes, so cached studies get re-parsed on the next sync.
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;
 
 const BRUSHES = { G: 'green', R: 'red', Y: 'yellow', B: 'blue' };
 const SUPPORTED_VARIANTS = new Set(['', 'Standard', 'From Position']);
 
 /** Parse a whole study export (one or more chapters). */
 export function parseStudyPgn(text) {
-  return splitGames(text).map((game, i) => parseChapter(game, i));
+  const chapters = splitGames(text).map((game, i) => parseChapter(game, i));
+  applyStudySide(chapters);
+  return chapters;
+}
+
+/**
+ * A study is drilled from one side only. Lichess stores the side per chapter and some can be
+ * set wrong, so every chapter gets the side most chapters have (on a tie: the first chapter's).
+ * The value Lichess had is kept in `lichessOrientation`. Returns the study's side.
+ */
+export function applyStudySide(chapters) {
+  if (!chapters.length) return null;
+  const black = chapters.filter((c) => c.orientation === 'black').length;
+  const white = chapters.length - black;
+  const side = black > white ? 'black' : white > black ? 'white' : chapters[0].orientation;
+  for (const c of chapters) {
+    c.lichessOrientation = c.orientation;
+    c.orientation = side;
+  }
+  return side;
 }
 
 /** Split a multi-game PGN into one string per game. */

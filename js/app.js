@@ -175,8 +175,18 @@ function studyCard(s) {
         <span class="sub" style="display:block">${plural(chapters, 'chapter')} · ${plural(toFind, 'move')} to find</span>
         ${badges.trim() ? `<span style="display:block;margin-top:6px">${badges}</span>` : ''}
       </span>
+      ${sideChip(studySide(s))}
       <span class="chev">${ICONS.chevron}</span>
     </a>`;
+}
+
+/** The side the user plays in a study (all chapters share it, see applyStudySide). */
+function studySide(s) {
+  return s.chapters[0]?.orientation || 'white';
+}
+
+function sideChip(side) {
+  return side ? `<span class="chip ${side}">${side === 'black' ? 'Black' : 'White'}</span>` : '';
 }
 
 function renderStudy(id) {
@@ -190,11 +200,19 @@ function renderStudy(id) {
         <a href="https://lichess.org/study/${encodeURIComponent(s.id)}" target="_blank" rel="noopener">Open on Lichess</a>
       </p>
       ${s.missing ? '<div class="error-box" style="margin-top:12px">This study is no longer on Lichess (deleted or made inaccessible). This is the last synced copy.</div>' : ''}
+      <div class="panel" style="margin-top:12px">
+        <div class="kv" style="align-items:center"><span>You play</span>${sideChip(studySide(s))}</div>
+      </div>
+      <p class="hint">Set by the side most chapters have on Lichess.${overruled(s) ? ` ${plural(overruled(s), 'chapter')} set differently there ${overruled(s) === 1 ? 'is' : 'are'} marked below.` : ''}</p>
       <h2 class="section-title">Chapters</h2>
       <div class="list">
         ${s.chapters.map(chapterCard).join('')}
       </div>
     </main>`;
+}
+
+function overruled(s) {
+  return s.chapters.filter((c) => c.lichessOrientation && c.lichessOrientation !== c.orientation).length;
 }
 
 function chapterCard(c) {
@@ -208,12 +226,13 @@ function chapterCard(c) {
     c.hasVariations ? 'Has side lines: only the main line is used.' : '',
     !c.error && mine === 0 ? `No ${c.orientation} moves to find in this chapter.` : '',
   ].filter(Boolean);
+  const differs = c.lichessOrientation && c.lichessOrientation !== c.orientation;
   return `
     <div class="card">
-      <span class="side ${c.orientation}" title="You play ${c.orientation}"></span>
       <span class="grow">
         <span class="title">${esc(c.name)}</span>
-        <span class="sub" style="display:block">As ${c.orientation} · ${plural(mine, 'move')} to find${notes.length ? ' · ' + notes.join(' · ') : ''}</span>
+        <span class="sub" style="display:block">${plural(mine, 'move')} to find${notes.length ? ' · ' + notes.join(' · ') : ''}</span>
+        ${differs ? `<span class="sub" style="display:block">Set to ${c.lichessOrientation} on Lichess, played as ${c.orientation} here</span>` : ''}
         ${warnings.map((w) => `<span class="warning" style="display:block">${w}</span>`).join('')}
       </span>
     </div>`;

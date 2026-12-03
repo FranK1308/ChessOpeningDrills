@@ -90,12 +90,25 @@ const multi = `[Event "S: A"]
   check('multi: C id fallback', chs[2].id === 'chapter-3', chs[2].id);
 }
 
-// 3. Small helpers.
+// 3. One side per study: the majority wins, the Lichess value is kept.
+const ch = (name, side) => `[Event "S: ${name}"]\n[ChapterName "${name}"]\n[Orientation "${side}"]\n\n1. d4 f5 *`;
+{
+  const chs = parseStudyPgn([ch('A', 'white'), ch('B', 'black'), ch('C', 'black')].join('\n\n\n'));
+  check('side: majority black wins', chs.every(c => c.orientation === 'black'), chs.map(c => c.orientation).join());
+  check('side: Lichess value kept', chs.map(c => c.lichessOrientation).join() === 'white,black,black');
+  check('side: user moves follow the study side', userMoves(chs[0]).map(m => m.san).join() === 'f5');
+  const tie = parseStudyPgn([ch('A', 'black'), ch('B', 'white')].join('\n\n\n'));
+  check('side: tie goes to the first chapter', tie.every(c => c.orientation === 'black'), tie.map(c => c.orientation).join());
+  const one = parseStudyPgn(ch('A', 'black'));
+  check('side: single chapter keeps its side', one[0].orientation === 'black');
+}
+
+// 4. Small helpers.
 check('positionKey drops move counters',
   positionKey('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1') === 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
 check('parseComment ignores bad shape tokens', eq(parseComment('[%cal Gz9a1,Ya1a2] hi').shapes, [{ brush: 'yellow', orig: 'a1', dest: 'a2' }]));
 
-// 4. Live: the public test study on Lichess (custom start position + a sideline).
+// 5. Live: the public test study on Lichess (custom start position + a sideline).
 try {
   const pgn = await (await fetch('https://lichess.org/api/study/SPun6S62.pgn?clocks=false&comments=true&variations=true&orientation=true')).text();
   const [ch] = parseStudyPgn(pgn);
