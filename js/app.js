@@ -189,16 +189,16 @@ function renderHome() {
       right: `<a class="icon-btn" href="#/account" aria-label="Account"><span class="avatar">${esc(initial(state.auth.username))}</span></a>`,
     })}
     <main class="content">
-      <h2 class="section-title">Choose variant</h2>
+      <h2 class="section-title">Practice options</h2>
       <div class="group">
         <a class="group-head" href="#/sets">
-          <span class="mode-icon neutral">${ICONS.layers}</span>
+          <span class="mode-icon">${ICONS.layers}</span>
           <span class="grow">
             <span class="sub" style="display:block">Practicing from</span>
             <span class="title ellipsis" style="display:block">${esc(practice.label)}</span>
             <span class="sub" style="display:block">${plural(practice.count, 'line')}</span>
           </span>
-          <span class="change">Change</span>
+          <span class="change" aria-label="Change practice sets">${ICONS.chevron}</span>
         </a>
         <div class="group-divider"><span>Used by</span></div>
         <div class="list tight">
@@ -220,7 +220,7 @@ function renderHome() {
             <span class="chev">${ICONS.chevron}</span>
           </a>
           <a class="card" href="#/choose">
-            <span class="mode-icon neutral">${ICONS.book}</span>
+            <span class="mode-icon">${ICONS.book}</span>
             <span class="grow">
               <span class="title">Manage my studies</span>
               <span class="sub" style="display:block">${n ? `${plural(n, 'study', 'studies')} loaded` : 'No studies loaded yet'}</span>
@@ -319,7 +319,6 @@ function renderAccount() {
     <main class="content">
       <div class="panel">
         <div class="kv"><span>Lichess account</span><span>${esc(state.auth.username)}</span></div>
-        <div class="kv"><span>Imported studies</span><span>${state.studies.length}</span></div>
         <div class="kv"><span>Last synced</span><span>${last ? esc(ago(last)) : 'never'}</span></div>
       </div>
       <div class="stack">

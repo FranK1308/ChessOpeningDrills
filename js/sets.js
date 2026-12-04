@@ -96,6 +96,20 @@ export function renderSets(root, ctx) {
 
   const row = (ref, name, desc, editHref) => {
     const on = pickDraft.has(ref);
+    // My sets: the tick box toggles, the rest of the bubble opens the set for editing.
+    if (editHref) return `
+      <div class="card set-mine${on ? ' on' : ''}">
+        <button class="set-toggle" role="checkbox" aria-checked="${on}" aria-label="Practice ${esc(name)}" data-ref="${esc(ref)}">
+          <span class="check">${ICONS.check}</span>
+        </button>
+        <a href="${editHref}">
+          <span class="grow">
+            <span class="title">${esc(name)}</span>
+            ${desc ? `<span class="sub" style="display:block">${esc(desc)}</span>` : ''}
+          </span>
+          <span class="count">${plural(count(ref), 'line')}</span>
+        </a>
+      </div>`;
     return `
       <div class="set-row">
         <button class="card set-pick" role="checkbox" aria-checked="${on}" data-ref="${esc(ref)}">
@@ -140,7 +154,7 @@ export function renderSets(root, ctx) {
 
   draw();
   root.onclick = (e) => {
-    const pick = e.target.closest('.set-pick');
+    const pick = e.target.closest('.set-pick, .set-toggle');
     if (pick) {
       const ref = pick.dataset.ref;
       pickDraft.has(ref) ? pickDraft.delete(ref) : pickDraft.add(ref);
