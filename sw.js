@@ -2,7 +2,7 @@
 // App files: try the network first (so updates show up right away), fall back to the saved copy.
 // Lichess requests are never touched here; studies are stored in IndexedDB by the app.
 
-const CACHE = 'drills-v2';
+const CACHE = 'drills-v3';
 const APP_FILES = [
   './',
   './index.html',
@@ -13,7 +13,13 @@ const APP_FILES = [
   './js/lichess.js',
   './js/pgn.js',
   './js/sync.js',
+  './js/ui.js',
+  './js/board.js',
+  './js/preview.js',
   './vendor/chess.js',
+  './vendor/chessground/chessground.min.js',
+  './vendor/chessground/chessground.base.css',
+  './vendor/chessground/chessground.cburnett.css',
   './icons/icon-192.png',
   './icons/apple-touch-icon.png',
 ];

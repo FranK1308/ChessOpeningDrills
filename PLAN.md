@@ -73,6 +73,6 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 ## Build order
 
 1. Core: **built** (2026-12-03), live on GitHub Pages and working on my phone. Sections added 2026-12-04.
-2. Mode 1: Preview
+2. Mode 1: Preview: **built** 2026-12-04 (Studies → Sections → line viewer with board, comments, arrows).
 3. Mode 2: Train lines
 4. Mode 3: Random positions

@@ -220,3 +220,86 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .hint { color: var(--muted); font-size: 14px; margin: 8px 4px 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* --- Top bar extras ------------------------------------------------------ */
+.title-icon {
+  flex: none; width: 32px; height: 32px; margin-left: 4px; border-radius: 10px;
+  display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+}
+.title-icon svg { width: 19px; height: 19px; }
+.topbar .title-icon + .titles { padding-left: 4px; }
+.home-circle {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1.5px solid var(--line); background: var(--surface);
+  display: grid; place-items: center;
+}
+.home-circle svg { width: 18px; height: 18px; }
+.icon-btn[disabled] { opacity: 0.3; cursor: default; }
+
+/* --- Side chip (same look in light and dark mode) -------------------------- */
+.chip {
+  flex: none; display: inline-flex; align-items: center;
+  padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+}
+.chip.white { background: #f6f4ef; color: #1f2124; border: 1px solid #cfc9bd; }
+.chip.black { background: #1f2124; color: #f6f4ef; border: 1px solid #5d6268; }
+
+/* --- Grouped panels on Home ----------------------------------------------- */
+.group {
+  border: 1px solid var(--line); border-radius: 18px; background: var(--surface-2);
+  padding: 6px; display: flex; flex-direction: column; gap: 6px;
+}
+@media (prefers-color-scheme: dark) { .group { background: #212427; } }
+.list.tight { gap: 6px; }
+.group-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.group-head .grow { flex: 1; min-width: 0; }
+.group-head .title { font-weight: 600; }
+.group-head .sub { color: var(--muted); font-size: 13px; }
+.group-divider {
+  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.group-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* --- Line viewer ---------------------------------------------------------- */
+.line-switch {
+  display: flex; align-items: center; gap: 6px;
+  width: 100%; max-width: 640px; margin: 0 auto; padding: 6px 8px; box-sizing: border-box;
+}
+.line-name {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.board-wrap {
+  width: min(100%, 560px, max(280px, calc(100dvh - 300px)));
+  margin: 0 auto;
+}
+.board-wrap .cg-wrap { width: 100%; aspect-ratio: 1 / 1; height: auto; }
+.content.viewer { padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.moves { display: flex; flex-wrap: wrap; gap: 4px 2px; font-size: 15px; }
+.mv {
+  border: 0; background: transparent; color: var(--muted);
+  padding: 3px 7px; border-radius: 8px; cursor: pointer;
+}
+.mv.mine { color: var(--text); font-weight: 600; }
+.mv.current { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.comment {
+  padding: 10px 14px; border-radius: 14px; font-size: 15px; white-space: pre-line;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.footer .btn svg { width: 24px; height: 24px; }
+
+/* --- Board: the user's Lichess colors (light #dee3e6, dark #8ca2ad) -------- */
+cg-board {
+  background-color: #dee3e6;
+  background-image: conic-gradient(#8ca2ad 0 90deg, #dee3e6 90deg 180deg, #8ca2ad 180deg 270deg, #dee3e6 270deg);
+  background-size: 25% 25%;
+}
+cg-board square.last-move { background-color: rgba(155, 199, 0, 0.41); }
+.cg-wrap coords { font-size: 10px; font-weight: 700; color: rgba(40, 55, 64, 0.75); }
+.cg-wrap coords.ranks { left: auto; right: 2px; top: 1px; }
+.cg-wrap coords.files { bottom: 0; left: 3px; text-transform: none; }
+.cg-wrap coords.files coord { text-align: left; }

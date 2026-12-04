@@ -1,9 +1,11 @@
 // Drills: app shell, screens and navigation.
-// Screens (hash routes): #/ home · #/choose study picker · #/account
+// Screens (hash routes): #/ home · #/choose study picker · #/account · #/preview… (see preview.js)
 
 import * as db from './db.js';
 import * as syncer from './sync.js';
+import * as preview from './preview.js';
 import { startLogin, AuthError, OfflineError } from './lichess.js';
+import { esc, plural, initial, ago, ICONS, topbar } from './ui.js';
 
 const root = document.getElementById('app');
 
@@ -93,11 +95,17 @@ function registerServiceWorker() {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  return { name: parts[0] || 'home', arg: decodeURIComponent(parts[1] || '') };
+  return {
+    name: parts[0] || 'home',
+    arg: decodeURIComponent(parts[1] || ''),
+    arg2: decodeURIComponent(parts[2] || ''),
+  };
 }
 
 function onRouteChange() {
-  if (route().name === 'choose') {
+  const r = route();
+  if (!(r.name === 'preview' && r.arg2)) preview.leaveLine();
+  if (r.name === 'choose') {
     state.draft = new Set(state.selected);
     state.query = '';
   } else {
@@ -110,7 +118,16 @@ function render() {
   const r = route();
   if (r.name === 'choose') return renderChoose();
   if (r.name === 'account') return renderAccount();
+  if (r.name === 'preview') return renderPreview(r);
   return renderHome();
+}
+
+function renderPreview(r) {
+  if (!r.arg) return preview.renderStudies(root, state.studies);
+  const study = state.studies.find((s) => s.id === r.arg);
+  if (!study) { location.hash = '#/preview'; return; }
+  if (!r.arg2) return preview.renderSections(root, study);
+  return preview.renderLine(root, study, r.arg2);
 }
 
 // --- Screens ---------------------------------------------------------------------
@@ -135,7 +152,6 @@ function renderWelcome() {
 function renderHome() {
   const n = state.studies.length;
   const modes = [
-    { icon: ICONS.eye, title: 'Preview', sub: 'Browse your studies' },
     { icon: ICONS.target, title: 'Lines', sub: 'Practice full lines' },
     { icon: ICONS.shuffle, title: 'Positions', sub: 'Practice random positions' },
   ];
@@ -146,24 +162,45 @@ function renderHome() {
       right: `<a class="icon-btn" href="#/account" aria-label="Account"><span class="avatar">${esc(initial(state.auth.username))}</span></a>`,
     })}
     <main class="content">
-      <h2 class="section-title">Practice</h2>
-      <div class="list">
-        ${modes.map((m) => `
-          <button class="card" disabled>
-            <span class="mode-icon">${m.icon}</span>
-            <span class="grow"><span class="title">${m.title}</span><span class="sub" style="display:block">${m.sub}</span></span>
-            <span class="badge">Soon</span>
-          </button>`).join('')}
+      <h2 class="section-title">Choose variant</h2>
+      <div class="group">
+        <div class="group-head" aria-disabled="true">
+          <span class="mode-icon neutral">${ICONS.layers}</span>
+          <span class="grow">
+            <span class="sub" style="display:block">Practicing from</span>
+            <span class="title" style="display:block">All studies</span>
+          </span>
+          <span class="badge">Soon</span>
+        </div>
+        <div class="group-divider"><span>Used by</span></div>
+        <div class="list tight">
+          ${modes.map((m) => `
+            <button class="card" disabled>
+              <span class="mode-icon">${m.icon}</span>
+              <span class="grow"><span class="title">${m.title}</span><span class="sub" style="display:block">${m.sub}</span></span>
+              <span class="badge">Soon</span>
+            </button>`).join('')}
+        </div>
       </div>
 
-      <a class="card" href="#/choose" style="margin-top:24px">
-        <span class="mode-icon neutral">${ICONS.book}</span>
-        <span class="grow">
-          <span class="title">Manage my studies</span>
-          <span class="sub" style="display:block">${n ? `${plural(n, 'study', 'studies')} loaded` : 'No studies loaded yet'}</span>
-        </span>
-        <span class="chev">${ICONS.chevron}</span>
-      </a>
+      <h2 class="section-title">My studies</h2>
+      <div class="group">
+        <div class="list tight">
+          <a class="card" href="#/preview">
+            <span class="mode-icon">${ICONS.eye}</span>
+            <span class="grow"><span class="title">Preview</span><span class="sub" style="display:block">Browse all your studies</span></span>
+            <span class="chev">${ICONS.chevron}</span>
+          </a>
+          <a class="card" href="#/choose">
+            <span class="mode-icon neutral">${ICONS.book}</span>
+            <span class="grow">
+              <span class="title">Manage my studies</span>
+              <span class="sub" style="display:block">${n ? `${plural(n, 'study', 'studies')} loaded` : 'No studies loaded yet'}</span>
+            </span>
+            <span class="chev">${ICONS.chevron}</span>
+          </a>
+        </div>
+      </div>
     </main>`;
   bindStatus();
 }
@@ -261,7 +298,6 @@ function renderAccount() {
         <button class="btn block" id="sync" ${state.syncing ? 'disabled' : ''}>${state.syncing ? 'Syncing…' : 'Sync now'}</button>
         <button class="btn block danger" id="logout">Log out</button>
       </div>
-      <p class="hint">Drills syncs with Lichess every time you open it.</p>
     </main>`;
   root.querySelector('#sync').onclick = () => runSync();
   root.querySelector('#logout').onclick = async () => {
@@ -274,18 +310,6 @@ function renderAccount() {
 }
 
 // --- Pieces ------------------------------------------------------------------------
-
-function topbar({ title, subtitle = '', back, right = '' }) {
-  return `
-    <header class="topbar${subtitle ? ' tall' : ''}">
-      ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${ICONS.back}</a>` : '<span style="width:4px"></span>'}
-      <div class="titles">
-        <h1>${title}</h1>
-        ${subtitle}
-      </div>
-      ${right}
-    </header>`;
-}
 
 /** Sync state as one short line (shown under the Home title). No times: those are on Account. */
 function statusLine() {
@@ -313,43 +337,5 @@ function bindStatus() {
   root.querySelector('[data-act="retry"]')?.addEventListener('click', () => runSync());
   root.querySelector('[data-act="relogin"]')?.addEventListener('click', () => startLogin());
 }
-
-// --- Helpers -----------------------------------------------------------------------
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
-
-function plural(n, one, many = `${one}s`) {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-function initial(name) {
-  return (name || '?').slice(0, 1).toUpperCase();
-}
-
-function ago(ts) {
-  if (!ts) return 'never';
-  const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 45) return 'just now';
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  const d = Math.round(h / 24);
-  if (d < 30) return `${d} ${d === 1 ? 'day' : 'days'} ago`;
-  return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-const ICONS = {
-  back: svg('<path d="M15 18l-6-6 6-6"/>'),
-  chevron: svg('<path d="M9 18l6-6-6-6"/>'),
-  book: svg('<path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2.5z"/><path d="M9 7h7"/><path d="M9 11h5"/>'),
-  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>'),
-  eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
-  shuffle: svg('<path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>'),
-};
 
 boot();
