@@ -108,8 +108,11 @@ export function renderLine(root, study, groupKey) {
     ${topbar({ title: esc(title), back, right: homeButton() })}
     <div class="line-switch">
       <button class="icon-btn" id="prevLine" aria-label="Previous line">${ICONS.back}</button>
-      <div class="line-name" id="lineSwipe"><span class="name" id="lineName"></span><span class="count" id="lineCount"></span></div>
+      <div class="line-name" id="lineSwipe" role="button" aria-haspopup="listbox" aria-expanded="false" tabindex="0">
+        <span class="name" id="lineName"></span><span class="count" id="lineCount"></span>
+      </div>
       <button class="icon-btn" id="nextLine" aria-label="Next line">${ICONS.chevron}</button>
+      <div class="line-menu" id="lineMenu" role="listbox" hidden>${lineMenu(isAll ? groups : null, lines)}</div>
     </div>
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
     <main class="content viewer has-footer">
@@ -130,8 +133,13 @@ export function renderLine(root, study, groupKey) {
     viewer.step = Math.min(viewer.step, last);
     const step = viewer.step;
 
-    $('lineName').textContent = chapter.singleLineSection ? chapter.section : chapter.name;
+    $('lineName').textContent = lineLabel(chapter);
     $('lineCount').textContent = `${viewer.line + 1}/${lines.length}`;
+    root.querySelectorAll('#lineMenu [data-line]').forEach((b) => {
+      const on = Number(b.dataset.line) === viewer.line;
+      b.classList.toggle('current', on);
+      b.setAttribute('aria-selected', on);
+    });
     $('prevLine').disabled = viewer.line === 0;
     $('nextLine').disabled = viewer.line === lines.length - 1;
 
@@ -173,17 +181,36 @@ export function renderLine(root, study, groupKey) {
   $('prevLine').onclick = () => goLine(-1);
   $('nextLine').onclick = () => goLine(1);
 
-  // Swipe the line name: left = next line, right = previous line.
-  let swipeX = null;
+  // The line name: swipe left = next line, swipe right = previous line, tap = list of lines.
+  const menu = $('lineMenu');
   const swipe = $('lineSwipe');
+  const setMenu = (open) => {
+    menu.hidden = !open;
+    swipe.setAttribute('aria-expanded', open);
+    if (open) menu.querySelector('.current')?.scrollIntoView({ block: 'center' });
+  };
+  let swipeX = null;
   swipe.addEventListener('pointerdown', (e) => { swipeX = e.clientX; });
   swipe.addEventListener('pointerup', (e) => {
     if (swipeX === null) return;
     const dx = e.clientX - swipeX;
     swipeX = null;
-    if (Math.abs(dx) > 40) goLine(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 40) { setMenu(false); goLine(dx < 0 ? 1 : -1); } else setMenu(menu.hidden);
   });
   swipe.addEventListener('pointercancel', () => { swipeX = null; });
+  swipe.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu(menu.hidden); } });
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-line]');
+    if (!b) return;
+    viewer.line = Number(b.dataset.line);
+    viewer.step = 0;
+    setMenu(false);
+    draw();
+  });
+  // Close the list when tapping anywhere else.
+  root.onpointerdown = (e) => {
+    if (!menu.hidden && !menu.contains(e.target) && !swipe.contains(e.target)) setMenu(false);
+  };
   $('prev').onclick = () => { if (viewer.step > 0) { viewer.step--; draw(); } };
   $('next').onclick = (e) => {
     const mode = e.currentTarget.dataset.mode;
@@ -199,6 +226,24 @@ export function renderLine(root, study, groupKey) {
 /** Leaving the viewer: free the board. */
 export function leaveLine() {
   if (viewer?.board) { viewer.board.destroy(); viewer.board = null; }
+  document.getElementById('app').onpointerdown = null;
+}
+
+/** A line's display name (one-line sections use the clean section name, without dashes). */
+function lineLabel(chapter) {
+  return chapter.singleLineSection ? chapter.section : chapter.name;
+}
+
+/**
+ * The list behind the line name. With `groups` (All sections) the lines are split under
+ * bold section titles; otherwise it's just the section's lines. data-line = index in `lines`.
+ */
+function lineMenu(groups, lines) {
+  const item = (c) => `<button class="lm-item" role="option" data-line="${lines.indexOf(c)}">${esc(lineLabel(c))}</button>`;
+  if (!groups) return lines.map(item).join('');
+  return groups.filter((g) => g.chapters.length).map((g) => `
+    <div class="lm-title">${esc(groupName(g))}</div>
+    ${g.chapters.map(item).join('')}`).join('');
 }
 
 /** Board state after `step` moves of a chapter (0 = start position). */
