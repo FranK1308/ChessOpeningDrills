@@ -52,7 +52,7 @@ export function pool(refs, studies, mySets) {
 }
 
 export function refName(ref, studies, mySets) {
-  if (ref === 'all') return 'All';
+  if (ref === 'all') return 'All Studies';
   if (ref === 'white') return 'All White';
   if (ref === 'black') return 'All Black';
   if (ref.startsWith('study:')) return studies.find((s) => s.id === ref.slice(6))?.name || 'Removed study';
@@ -71,7 +71,20 @@ export function summary(refs, studies, mySets) {
     const sides = new Set(linesOf(`mine:${s.id}`, lines, mySets).map((l) => l.side));
     return { ref: `mine:${s.id}`, side: sides.size === 1 ? [...sides][0] : null };
   });
-  const picked = new Set(refs);
+  // A picked set that lies completely inside another picked set isn't mentioned
+  // (All + All Cores → "All"). Two sets with the same lines: keep the built-in / earlier one.
+  const keys = new Map(refs.map((r) => [r, new Set(linesOf(r, lines, mySets).map((l) => l.key))]));
+  const rank = (r) => (r.startsWith('mine:') ? 2 : r.startsWith('study:') ? 1 : 0);
+  const covered = (r) => refs.some((o) => {
+    if (o === r) return false;
+    const a = keys.get(r), b = keys.get(o);
+    if (![...a].every((k) => b.has(k))) return false;
+    if (a.size < b.size) return true;
+    return rank(o) < rank(r) || (rank(o) === rank(r) && refs.indexOf(o) < refs.indexOf(r));
+  });
+  const all = refs;
+  refs = refs.filter((r) => !covered(r));
+  const picked = new Set(all);
   const groups = [];
   const group = (label, list) => {
     if (list.length > 1 && list.every((c) => picked.has(c.ref))) groups.push({ label, refs: new Set(list.map((c) => c.ref)) });
@@ -87,7 +100,7 @@ export function summary(refs, studies, mySets) {
     if (!g) names.push(refName(r, studies, mySets));
     else if (!names.includes(g.label)) names.push(g.label);
   }
-  return { label: names.join(' + ') || 'Nothing picked', count: pool(refs, studies, mySets).size };
+  return { label: names.join(' + ') || 'Nothing picked', count: pool(all, studies, mySets).size };
 }
 
 /** Drop refs that point at things that no longer exist. */
@@ -160,7 +173,7 @@ export function renderSets(root, ctx) {
         </div>
         <h2 class="section-title">Built in</h2>
         <div class="list">
-          ${row('all', 'All', 'Every line of every imported study')}
+          ${row('all', 'All Studies', 'Studies from both colours')}
           ${row('white', 'All White', 'Studies you play as White')}
           ${row('black', 'All Black', 'Studies you play as Black')}
         </div>
