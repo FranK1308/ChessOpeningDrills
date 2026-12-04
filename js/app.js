@@ -6,6 +6,7 @@ import * as db from './db.js';
 import * as syncer from './sync.js';
 import * as preview from './preview.js';
 import * as sets from './sets.js';
+import { renderLines, leaveLines } from './lines.js';
 import { startLogin, AuthError, OfflineError } from './lichess.js';
 import { esc, plural, initial, ago, ICONS, topbar } from './ui.js';
 import { soundOn, setSoundOn, playMoveSound } from './sound.js';
@@ -127,6 +128,7 @@ function onRouteChange() {
   const r = route();
   root.onclick = null; // screens that use a click handler set their own
   if (!(r.name === 'preview' && r.arg)) preview.leaveLine();
+  if (r.name !== 'lines') leaveLines();
   // Unsaved set changes are dropped when leaving the sets screens (going to the editor keeps
   // the selection being made; coming back from the editor drops the edit).
   if (r.name === 'sets') sets.resetDrafts({ keepPick: true });
@@ -145,6 +147,7 @@ function render() {
   if (r.name === 'choose') return renderChoose();
   if (r.name === 'account') return renderAccount();
   if (r.name === 'preview') return renderPreview(r);
+  if (r.name === 'lines') return renderLines(root, setsCtx());
   if (r.name === 'sets') return sets.renderSets(root, setsCtx());
   if (r.name === 'set') return sets.renderSetEditor(root, setsCtx(), r.arg || 'new');
   return renderHome();
@@ -180,7 +183,7 @@ function renderHome() {
   const n = state.studies.length;
   const practice = sets.summary(state.activeSets, state.studies, state.mySets);
   const modes = [
-    { icon: ICONS.target, title: 'Lines', sub: 'Practice full lines' },
+    { icon: ICONS.target, title: 'Lines', sub: 'Practice full lines', href: '#/lines' },
     { icon: ICONS.shuffle, title: 'Positions', sub: 'Practice random positions' },
   ];
   root.innerHTML = `
@@ -203,7 +206,12 @@ function renderHome() {
         </a>
         <div class="group-divider"><span>Used by</span></div>
         <div class="list tight">
-          ${modes.map((m) => `
+          ${modes.map((m) => m.href ? `
+            <a class="card" href="${m.href}">
+              <span class="mode-icon">${m.icon}</span>
+              <span class="grow"><span class="title">${m.title}</span><span class="sub" style="display:block">${m.sub}</span></span>
+              <span class="chev">${ICONS.chevron}</span>
+            </a>` : `
             <button class="card" disabled>
               <span class="mode-icon">${m.icon}</span>
               <span class="grow"><span class="title">${m.title}</span><span class="sub" style="display:block">${m.sub}</span></span>

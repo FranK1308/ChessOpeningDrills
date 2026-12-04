@@ -42,9 +42,9 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 - **Simple record** for each of my moves: times right and times wrong. It's tied to the position and move,
   so editing or reordering studies on Lichess doesn't reset it.
 
-**Piece sounds:** every move on a board plays a short wooden "tock" (a double knock for a capture), in
-Preview, Lines and anywhere else pieces move; jumps (switching lines) are silent. Made in code (Web Audio),
-no sound files. On iPhone it follows the silent switch.
+**Piece sounds:** every move on a board plays a sound (Lichess "SFX" set: Move, Capture, Check, in
+`sounds/`, AGPLv3+), in Preview, Lines and anywhere else pieces move; jumps (switching lines) are silent.
+On/off switch on the Account screen. On iPhone it follows the silent switch.
 
 ## Modes
 
@@ -105,5 +105,5 @@ no sound files. On iPhone it follows the silent switch.
 
 1. Core: **built** (2026-12-03), live on GitHub Pages and working on my phone. Sections added 2026-12-04.
 2. Mode 1: Preview: **built** 2026-12-04 (Studies → Sections → line viewer with board, comments, arrows).
-3. Mode 2: Train lines
+3. Mode 2: Train lines: **built** 2026-12-04 (#/lines). Study arrows/circles are shown with the move they belong to (like its comment) and stay on the board at the end of the line.
 4. Mode 3: Random positions

@@ -364,6 +364,53 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .footer .btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .btn.cooldown { opacity: 0.6; transition: opacity 0.2s; }
 
+/* --- Lines ------------------------------------------------------------------ */
+.lines-head {
+  display: flex; flex-direction: column; gap: 1px;
+  width: 100%; max-width: 640px; margin: 0 auto; padding: 10px 16px 12px; box-sizing: border-box;
+}
+.lines-head .study { font-weight: 700; font-size: 19px; letter-spacing: -0.01em; }
+.lines-head .section { font-weight: 500; font-size: 15px; color: #c9cbc9; min-height: 1.45em; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moves .mv { cursor: default; }
+.mv.opp { color: var(--text); font-weight: 600; }
+.mv.opp.now { background: #3a3f45; }
+.mv.ok { background: #233a2c; color: #7cc99a; font-weight: 600; }
+.mv.miss { background: #4a2626; color: #f2a29b; font-weight: 600; }
+.mv.turn { color: var(--accent); font-weight: 700; }
+.ln-comment { display: flex; align-items: center; gap: 10px; }
+.ln-comment .text { flex: 1; min-width: 0; }
+.ln-comment.waiting { border-color: var(--accent); }
+/* The ✓ is no taller than a line of text, with a bigger tap area around it. */
+.ln-check {
+  flex: none; width: 38px; height: 38px; margin: -8px -4px -8px 0; padding: 0; border: 0;
+  background: transparent; display: grid; place-items: center; cursor: pointer;
+}
+.ln-check span {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-text);
+  display: grid; place-items: center;
+}
+.ln-check svg { width: 14px; height: 14px; }
+.ln-hint svg { width: 20px; height: 20px; color: var(--accent); }
+.ln-hint[disabled] { opacity: 0.5; }
+.ln-summary {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+}
+.ln-summary .score { display: flex; justify-content: space-between; font-weight: 600; }
+.ln-summary .score .perfect, .ln-summary .perfect-msg { color: var(--accent); }
+.ln-summary .missed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.ln-summary .missed .label { color: var(--muted); }
+.chip-miss { padding: 2px 8px; border-radius: 8px; background: #4a2626; color: #f2a29b; font-weight: 600; }
+.ln-summary .perfect-msg { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+.ln-summary .perfect-msg svg { width: 18px; height: 18px; }
+.ln-actions { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.ln-actions .row { display: flex; gap: 8px; }
+.ln-actions .row .btn { flex: 1; padding: 0 10px; }
+.ln-actions .btn.primary svg { width: 20px; height: 20px; }
+.footer .inner:empty { display: none; }
+.footer:has(.inner:empty) { display: none; }
+
 /* --- Practice sets ---------------------------------------------------------- */
 .set-row { display: flex; align-items: center; gap: 4px; }
 .set-row .card { flex: 1; min-width: 0; }
@@ -444,6 +491,12 @@ cg-board {
   background-size: 25% 25%;
 }
 cg-board square.last-move { background-color: rgba(155, 199, 0, 0.41); }
+/* Playable board (Lines), like Lichess: the picked piece, and where it can go
+   (a dot on an empty square, a ring on a capture). */
+cg-board square.selected { background-color: rgba(20, 85, 30, 0.5); }
+cg-board square.move-dest { background: radial-gradient(rgba(20, 85, 30, 0.5) 19%, rgba(0, 0, 0, 0) 20%); }
+cg-board square.move-dest.oc { background: radial-gradient(transparent 0%, transparent 79%, rgba(20, 85, 0, 0.3) 80%); }
+@media (hover: hover) { cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); } }
 .cg-wrap coords { font-size: 10px; font-weight: 700; color: rgba(40, 55, 64, 0.75); }
 /* Rank numbers in the top-right corner of each square, like Lichess. */
 .cg-wrap coords.ranks { left: auto; right: 3px; top: 0; height: 100%; width: auto; }
