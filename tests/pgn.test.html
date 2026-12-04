@@ -14,7 +14,7 @@
 <h1>PGN parser tests</h1>
 <div id="out"></div>
 <script type="module">
-import { parseStudyPgn, userMoves, positionKey, parseComment } from '../js/pgn.js';
+import { parseStudyPgn, userMoves, positionKey, parseComment, groupBySection, drillChapters } from '../js/pgn.js';
 import { Chess } from '../vendor/chess.js';
 
 const out = document.getElementById('out');
@@ -100,6 +100,37 @@ const ch = (name, side) => `[Event "S: ${name}"]\n[ChapterName "${name}"]\n[Orie
   check('side: tie goes to the first chapter', tie.every(c => c.orientation === 'black'), tie.map(c => c.orientation).join());
   const one = parseStudyPgn(ch('A', 'black'));
   check('side: single chapter keeps its side', one[0].orientation === 'black');
+}
+
+// 3b. Sections: "---- Name ----" chapters are headers; chapters below belong to them.
+{
+  const study = [
+    ch('Intro line', 'white'),
+    ch('-------------- Staunton Gambit --------------', 'black'),
+    ch('Drill f3, fxe4', 'white'),
+    ch('Drill f3, Nc3', 'white'),
+    ch('---- Empty section ----', 'black'),
+    ch('-- 2.Nc3 --', 'black'),
+    ch('Drill Nc3, Bg5', 'white'),
+    ch('Not - a - header', 'white'),
+  ].join('\n\n\n');
+  const chs = parseStudyPgn(study);
+  check('sections: headers detected', chs.filter(c => c.isSectionHeader).map(c => c.section).join('|') === 'Staunton Gambit|Empty section|2.Nc3',
+    chs.filter(c => c.isSectionHeader).map(c => c.section).join('|'));
+  check('sections: chapter before first header has no section', chs[0].section === null);
+  check('sections: chapters follow their header', chs[2].section === 'Staunton Gambit' && chs[3].section === 'Staunton Gambit' && chs[6].section === '2.Nc3');
+  check('sections: dashes inside a name are not a header', chs[7].isSectionHeader === false && chs[7].section === '2.Nc3');
+  const groups = groupBySection(chs);
+  check('sections: groups in order', eq(groups.map(g => [g.name, g.chapters.map(c => c.name)]), [
+    [null, ['Intro line']],
+    ['Staunton Gambit', ['Drill f3, fxe4', 'Drill f3, Nc3']],
+    ['Empty section', []],
+    ['2.Nc3', ['Drill Nc3, Bg5', 'Not - a - header']],
+  ]), JSON.stringify(groups.map(g => [g.name, g.chapters.length])));
+  check('sections: headers are not drilled', drillChapters(chs).length === 5 && drillChapters(chs).every(c => !c.isSectionHeader));
+  check('sections: headers do not vote on the side (5 white vs 3 black headers → white)', chs.every(c => c.orientation === 'white'));
+  const onlyHeaders = parseStudyPgn([ch('-- A --', 'black'), ch('-- B --', 'black')].join('\n\n\n'));
+  check('sections: study of only headers still gets a side', onlyHeaders.every(c => c.orientation === 'black'));
 }
 
 // 4. Small helpers.

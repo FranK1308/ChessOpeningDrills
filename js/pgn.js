@@ -2,32 +2,81 @@
 //
 // Each chapter is one line (see PLAN.md): we follow the main line only.
 // Any variations in the PGN are skipped silently.
+//
+// Study → Section → Chapter: a chapter named like "------ Staunton Gambit ------" is a section
+// header. The chapters after it (until the next header) belong to that section. Header chapters
+// are never drilled; their own moves and comments are ignored for now.
 
 import { Chess } from '../vendor/chess.js';
 
 // Bump when the parsed shape changes, so cached studies get re-parsed on the next sync.
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 const BRUSHES = { G: 'green', R: 'red', Y: 'yellow', B: 'blue' };
 const SUPPORTED_VARIANTS = new Set(['', 'Standard', 'From Position']);
+const SECTION_HEADER = /^\s*-{2,}\s*(.*?)\s*-{2,}\s*$/;
 
 /** Parse a whole study export (one or more chapters). */
 export function parseStudyPgn(text) {
   const chapters = splitGames(text).map((game, i) => parseChapter(game, i));
+  applySections(chapters);
   applyStudySide(chapters);
   return chapters;
 }
 
 /**
+ * Mark section headers and tell every other chapter which section it is in.
+ * Header: `isSectionHeader: true`, `section` = its name. Others: `section` = the name of the
+ * header above them, or null when no header comes before them.
+ */
+export function applySections(chapters) {
+  let current = null;
+  for (const c of chapters) {
+    const m = SECTION_HEADER.exec(c.name);
+    if (m) {
+      c.isSectionHeader = true;
+      c.section = m[1];
+      current = m[1];
+    } else {
+      c.isSectionHeader = false;
+      c.section = current;
+    }
+  }
+}
+
+/**
+ * Group a study's chapters by section, in study order:
+ * [{ name: null | 'Staunton Gambit', chapters: [...] }]. Header chapters are left out;
+ * a section with a header but no chapters still appears (empty).
+ */
+export function groupBySection(chapters) {
+  const groups = [];
+  for (const c of chapters) {
+    if (c.isSectionHeader) { groups.push({ name: c.section, chapters: [] }); continue; }
+    let g = groups[groups.length - 1];
+    if (!g || g.name !== c.section) { g = { name: c.section, chapters: [] }; groups.push(g); }
+    g.chapters.push(c);
+  }
+  return groups;
+}
+
+/** The chapters that get drilled: everything except section headers. */
+export function drillChapters(chapters) {
+  return chapters.filter((c) => !c.isSectionHeader);
+}
+
+/**
  * A study is drilled from one side only. Lichess stores the side per chapter and some can be
- * set wrong, so every chapter gets the side most chapters have (on a tie: the first chapter's).
- * The value Lichess had is kept in `lichessOrientation`. Returns the study's side.
+ * set wrong, so every chapter gets the side most chapters have (on a tie: the first one's).
+ * Section headers don't vote. The value Lichess had is kept in `lichessOrientation`.
+ * Returns the study's side.
  */
 export function applyStudySide(chapters) {
   if (!chapters.length) return null;
-  const black = chapters.filter((c) => c.orientation === 'black').length;
-  const white = chapters.length - black;
-  const side = black > white ? 'black' : white > black ? 'white' : chapters[0].orientation;
+  const voters = chapters.some((c) => !c.isSectionHeader) ? chapters.filter((c) => !c.isSectionHeader) : chapters;
+  const black = voters.filter((c) => c.orientation === 'black').length;
+  const white = voters.length - black;
+  const side = black > white ? 'black' : white > black ? 'white' : voters[0].orientation;
   for (const c of chapters) {
     c.lichessOrientation = c.orientation;
     c.orientation = side;

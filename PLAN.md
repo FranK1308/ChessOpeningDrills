@@ -22,9 +22,14 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 ## How my studies are set up
 
 - **One chapter = one line.** There is never more than one move saved in a position, for either side.
+- **Study → Section → Chapter.** A chapter whose name starts and ends with dashes, like
+  `------ Staunton Gambit ------`, is a **section header**: the chapters after it (until the next header)
+  belong to that section. Chapters before the first header have no section. Headers are never drilled.
+  A header's own moves are the starting moves that define the section; they and its comments are
+  ignored for now (maybe shown in Preview later).
 - **One side per study.** The side I play is the Orientation (white/black) that most of the study's
-  chapters have on Lichess (on a tie: the first chapter's). Chapters set differently on Lichess are
-  overruled and marked in the app, since some orientations on Lichess are set wrong.
+  chapters have on Lichess (on a tie: the first chapter's). Section headers don't count. Chapters set
+  differently on Lichess are overruled, since some orientations on Lichess are set wrong.
 - A chapter may start from a custom position (FEN).
 
 ## Core (build first)
@@ -50,9 +55,8 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 
 ## Later
 
-- **Section-header chapters.** Some chapters are dividers, named like `------ Staunton Gambit ------`.
-  Show them as headings that group the chapters below them, and leave them out of training.
-  (Reminder from 2026-12-04: not handled yet, they currently count as normal lines.)
+- **Section starting moves.** Use a section header's own moves and comments (e.g. show them in Preview).
+- **Sections in practice sets**, e.g. "Staunton Gambit only".
 - **Mode 3 weighting.** Refine the random picks instead of purely random: some positions come up more often in
   real games, and some lines go deeper than others.
 - Branching lines: several replies saved in one position.
@@ -68,8 +72,7 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 
 ## Build order
 
-1. Core: **built** (2026-12-03). Tested locally with the public test study. Still to verify on GitHub Pages:
-   real Lichess login, private studies, offline mode, pinning to the home screen.
+1. Core: **built** (2026-12-03), live on GitHub Pages and working on my phone. Sections added 2026-12-04.
 2. Mode 1: Preview
 3. Mode 2: Train lines
 4. Mode 3: Random positions
