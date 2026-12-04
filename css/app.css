@@ -388,6 +388,7 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .streak.on { background: #233a2c; color: #7cc99a; }
 .streak svg { width: 16px; height: 16px; }
 #psWrap { transition: opacity 0.18s; }
+.ps-count { margin-left: auto; align-self: center; color: var(--muted); font-size: 13px; font-weight: 600; }
 #psWrap.fading { opacity: 0.35; }
 .ln-debug { /* TEMPORARY: stray-arrow readout */
   max-width: 640px; margin: 6px auto 0; padding: 0 16px; font: 11px/1.3 ui-monospace, monospace; color: var(--muted);

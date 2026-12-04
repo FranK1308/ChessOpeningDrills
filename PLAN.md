@@ -124,3 +124,8 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
 2. Mode 1: Preview: **built** 2026-12-04 (Studies → Sections → line viewer with board, comments, arrows).
 3. Mode 2: Train lines: **built** 2026-12-04 (#/lines). Study arrows/circles are shown with the move they belong to (like its comment) and stay on the board at the end of the line.
 4. Mode 3: Random positions: **built** 2026-12-04 (#/positions).
+5. Streaks (between Lines and Positions): **built** 2026-12-04 (#/streaks). A lead-up of the last 4 moves,
+   then find the next 3 of my moves in a row (the opponent replies in between; "1 / 3" shows progress).
+   Everything else as in Positions: shared section start skipped, comments, hint, wrong move slides back,
+   own streak counter (streaks right first try in a row), keeps its streak and current drill when I leave.
+   A line too short for 3 of my moves after its split point gives its longest possible streaks.

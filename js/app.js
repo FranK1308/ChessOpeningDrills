@@ -7,7 +7,7 @@ import * as syncer from './sync.js';
 import * as preview from './preview.js';
 import * as sets from './sets.js';
 import { renderLines, leaveLines } from './lines.js';
-import { renderPositions, leavePositions } from './positions.js';
+import { renderPositions, renderStreaks, leavePositions } from './positions.js';
 import { startLogin, AuthError, OfflineError } from './lichess.js';
 import { esc, plural, initial, ago, ICONS, topbar } from './ui.js';
 import { soundOn, setSoundOn, playMoveSound } from './sound.js';
@@ -130,7 +130,7 @@ function onRouteChange() {
   root.onclick = null; // screens that use a click handler set their own
   if (!(r.name === 'preview' && r.arg)) preview.leaveLine();
   if (r.name !== 'lines') leaveLines();
-  if (r.name !== 'positions') leavePositions();
+  if (r.name !== 'positions' && r.name !== 'streaks') leavePositions();
   // Unsaved set changes are dropped when leaving the sets screens (going to the editor keeps
   // the selection being made; coming back from the editor drops the edit).
   if (r.name === 'sets') sets.resetDrafts({ keepPick: true });
@@ -151,6 +151,7 @@ function render() {
   if (r.name === 'preview') return renderPreview(r);
   if (r.name === 'lines') return renderLines(root, setsCtx());
   if (r.name === 'positions') return renderPositions(root, setsCtx());
+  if (r.name === 'streaks') return renderStreaks(root, setsCtx());
   if (r.name === 'sets') return sets.renderSets(root, setsCtx());
   if (r.name === 'set') return sets.renderSetEditor(root, setsCtx(), r.arg || 'new');
   return renderHome();
@@ -187,7 +188,8 @@ function renderHome() {
   const practice = sets.summary(state.activeSets, state.studies, state.mySets);
   const modes = [
     { icon: ICONS.target, title: 'Lines', sub: 'Practice full lines', href: '#/lines' },
-    { icon: ICONS.shuffle, title: 'Positions', sub: 'Practice random positions', href: '#/positions' },
+    { icon: ICONS.bolt, title: 'Streaks', sub: 'Find 3 moves in a row', href: '#/streaks' },
+    { icon: ICONS.shuffle, title: 'Positions', sub: 'Find the best move', href: '#/positions' },
   ];
   root.innerHTML = `
     ${topbar({

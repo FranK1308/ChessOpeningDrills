@@ -1,12 +1,16 @@
-// Positions: random positions (my move) from the active practice sets, each after a quick
-// lead-up of the last 2 moves. Route: #/positions. Design: "Positions" page of the canvas;
-// rules in PLAN.md.
+// Positions and Streaks: short drills taken from the active practice sets. Rules in PLAN.md.
 //
-// - Only positions after the point where the lines of a section drift apart can come up
+// - Positions (#/positions): a quick lead-up of the last 2 moves, then find 1 move.
+// - Streaks (#/streaks): a lead-up of the last 4 moves, then find the next 3 of my moves in a row
+//   (the opponent replies in between).
+//
+// Shared rules:
+// - Only my moves after the point where the lines of a section drift apart can be asked
 //   (see splitPoints): the shared start of a section would come up over and over.
 // - Wrong move slides back, Hint (piece, then arrow), comments as in Lines.
-// - Right move: a comment on it waits for the ✓ (or a tap on it), otherwise the next position
-//   starts by itself. The streak counts positions right first try in a row.
+// - Right move: a comment on it waits for the ✓ (or a tap on it). After the last move the next
+//   drill starts by itself. The streak counter counts drills done right first try in a row.
+// - The streak and the drill I'm on survive leaving the screen (and closing the app).
 
 import { createBoard } from './board.js';
 import * as db from './db.js';
@@ -15,23 +19,34 @@ import { practiceLines, posAt, studyShapes, destsFor, moveLabel } from './lines.
 import { playMoveSound } from './sound.js';
 import { esc, ICONS, topbar, homeButton } from './ui.js';
 
-const LEAD_UP = 2; // moves replayed before each position
+const MODES = {
+  positions: { id: 'positions', title: 'Positions', leadUp: 2, ask: 1, empty: 'No positions to practice in your practice sets.', counts: 'Positions right first try in a row' },
+  streaks: { id: 'streaks', title: 'Streaks', leadUp: 4, ask: 3, empty: 'No streaks to practice in your practice sets.', counts: 'Streaks right first try in a row' },
+};
 const LEAD_DELAY = 450; // ms between lead-up moves
-const NEXT_DELAY = 700; // ms after a right move (without a comment) before the next position
+const REPLY_DELAY = 420; // ms before the opponent replies (Streaks)
+const NEXT_DELAY = 700; // ms after the last right move (without a comment) before the next drill
 const BOUNCE_DELAY = 380;
 
-let screen = null; // { root, board, timers, entries, picks, cur }
+let screen = null; // { cfg, root, board, timers, picks, cur, last }
 
-// The streak and the position I'm on survive leaving the screen (and closing the app):
-// coming back continues with the same position. This device only.
-const SAVE_KEY = 'drills.positions';
-function loadSaved() {
-  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; }
+// --- Saved per mode: streak and the drill I'm on (this device only) ------------------------
+
+const saveKey = (cfg) => `drills.${cfg.id}`;
+function loadSaved(cfg) {
+  try { return JSON.parse(localStorage.getItem(saveKey(cfg)) || '{}'); } catch { return {}; }
 }
-function save(patch) {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...loadSaved(), ...patch })); } catch { /* private mode */ }
+function save(cfg, patch) {
+  try { localStorage.setItem(saveKey(cfg), JSON.stringify({ ...loadSaved(cfg), ...patch })); } catch { /* private mode */ }
 }
-let streak = loadSaved().streak || 0;
+const streaks = {};
+const streakOf = (cfg) => (streaks[cfg.id] ??= loadSaved(cfg).streak || 0);
+function setStreak(cfg, n, extra = {}) {
+  streaks[cfg.id] = n;
+  save(cfg, { streak: n, ...extra });
+}
+
+// --- Screens -------------------------------------------------------------------------------
 
 export function leavePositions() {
   if (!screen) return;
@@ -41,18 +56,20 @@ export function leavePositions() {
   screen = null;
 }
 
-export function renderPositions(root, ctx) {
+export const renderPositions = (root, ctx) => renderDrill(root, ctx, MODES.positions);
+export const renderStreaks = (root, ctx) => renderDrill(root, ctx, MODES.streaks);
+
+function renderDrill(root, ctx, cfg) {
   // Keep playing when the app redraws (e.g. a sync finishing in the background).
-  if (screen && screen.root === root && root.querySelector('.positions-screen')) return;
+  if (screen && screen.cfg === cfg && screen.root === root && root.querySelector('.positions-screen')) return;
   leavePositions();
 
-  const entries = [...practiceLines(ctx).values()];
-  const picks = candidates(entries);
+  const picks = candidates([...practiceLines(ctx).values()], cfg);
   if (!picks.length) {
     root.innerHTML = `
-      ${topbar({ title: 'Positions', back: '#/', right: homeButton() })}
+      ${topbar({ title: cfg.title, back: '#/', right: homeButton() })}
       <main class="content"><div class="empty">
-        <p>No positions to practice in your practice sets.</p>
+        <p>${cfg.empty}</p>
         <a class="btn primary" href="#/sets">Choose practice sets</a>
       </div></main>`;
     return;
@@ -60,13 +77,13 @@ export function renderPositions(root, ctx) {
 
   root.innerHTML = `
     <div class="positions-screen">
-      ${topbar({ title: 'Positions', back: '#/', right: homeButton() })}
+      ${topbar({ title: cfg.title, back: '#/', right: homeButton() })}
       <div class="lines-head with-streak">
         <span class="names">
           <span class="study ellipsis" id="psStudy"></span>
           <span class="section ellipsis" id="psSection"></span>
         </span>
-        <span class="streak" id="psStreak" title="Positions right first try in a row">${ICONS.flame}<span></span></span>
+        <span class="streak" id="psStreak" title="${cfg.counts}">${ICONS.flame}<span></span></span>
       </div>
       <div class="board-wrap" id="psWrap"><div class="cg-wrap" id="psBoard"></div></div>
       <div class="ln-debug" id="psDebug"></div>
@@ -74,8 +91,8 @@ export function renderPositions(root, ctx) {
       <div class="footer"><div class="inner" id="psFooter"></div></div>
     </div>`;
 
-  screen = { root, board: null, timers: [], picks, cur: null, last: null };
-  const first = savedPosition(picks) || pickNext();
+  screen = { cfg, root, board: null, timers: [], picks, cur: null, last: null };
+  const first = savedDrill(picks) || pickNext();
   screen.board = createBoard(root.querySelector('#psBoard'), posAt(first.entry.chapter, 0), { onUserMove });
   root.onclick = onClick;
   // TEMPORARY (stray-arrow hunt): same readout as in Lines.
@@ -88,7 +105,7 @@ export function renderPositions(root, ctx) {
   start(first);
 }
 
-// --- Which positions can come up -------------------------------------------------------
+// --- Which drills can come up ----------------------------------------------------------------
 
 const sameStart = (a, b) => a.startFen === b.startFen;
 /** First ply where lines a and b play different moves; null if one just stops (or they're equal). */
@@ -134,120 +151,152 @@ function splitPoints(study) {
   return out;
 }
 
-/** Every position that can come up: { entry, plies } per line, my moves after the split point. */
-export function candidates(entries) {
+/**
+ * Every drill that can come up, per line: { entry, starts: [ply] } — my moves after the split point
+ * that are followed by enough of my moves for the drill (`cfg.ask`). A line too short for a full
+ * Streak still gives its longest possible ones.
+ */
+export function candidates(entries, cfg = MODES.positions) {
   const splits = new Map(); // study id → Map(chapter id → split)
-  const byLine = [];
+  const out = [];
   for (const entry of entries) {
     const { study, chapter } = entry;
     if (!splits.has(study.id)) splits.set(study.id, splitPoints(study));
     const split = splits.get(study.id).get(chapter.id) ?? 0;
-    const plies = chapter.moves.map((m, i) => i).filter((i) => i >= split && chapter.moves[i].color === chapter.orientation);
-    if (plies.length) byLine.push({ entry, plies });
+    const mine = chapter.moves.map((m, i) => i).filter((i) => i >= split && chapter.moves[i].color === chapter.orientation);
+    if (!mine.length) continue;
+    const left = (k) => mine.length - k; // my moves from mine[k] to the end
+    const need = Math.min(cfg.ask, left(0));
+    const starts = mine.filter((p, k) => left(k) >= need);
+    out.push({ entry, starts });
   }
-  return byLine;
+  return out;
 }
 
-/** The position I was on when I left, if it can still come up (practice sets / studies may have changed). */
-function savedPosition(picks) {
-  const { key, ply } = loadSaved();
+/** The asked plies of a drill starting at `ply`: that move and my next ones, up to cfg.ask. */
+function asksFrom(chapter, ply, cfg) {
+  const asks = [];
+  for (let i = ply; i < chapter.moves.length && asks.length < cfg.ask; i++) {
+    if (chapter.moves[i].color === chapter.orientation) asks.push(i);
+  }
+  return asks;
+}
+
+/** The drill I was on when I left, if it can still come up (practice sets / studies may have changed). */
+function savedDrill(picks) {
+  const { key, ply } = loadSaved(screen.cfg);
   const line = picks.find((l) => l.entry.key === key);
-  if (!line || !line.plies.includes(ply)) return null;
+  if (!line || !line.starts.includes(ply)) return null;
   screen.last = `${key}#${ply}`;
   return { entry: line.entry, ply };
 }
 
-/** A random line, then a random position in it (never the same position twice in a row). */
+/** A random line, then a random drill in it (never the same one twice in a row). */
 function pickNext() {
   const { picks } = screen;
   let p;
   for (let tries = 0; tries < 10; tries++) {
     const line = picks[Math.floor(Math.random() * picks.length)];
-    p = { entry: line.entry, ply: line.plies[Math.floor(Math.random() * line.plies.length)] };
+    p = { entry: line.entry, ply: line.starts[Math.floor(Math.random() * line.starts.length)] };
     const key = `${p.entry.key}#${p.ply}`;
     if (key !== screen.last || tries === 9) { screen.last = key; break; }
   }
   return p;
 }
 
-// --- Playing a position --------------------------------------------------------------
+// --- Playing a drill ---------------------------------------------------------------------
 
 function later(fn, ms) { screen.timers.push(setTimeout(fn, ms)); }
+const drillKey = (cur) => `${cur.entry.key}#${cur.ply}`;
 
-/** Show a position: jump to the lead-up start, play the last 2 moves, then it's my move. */
+/** Jump to the lead-up start, play the lead-up, then it's my move. */
 function start(p) {
   screen.timers.forEach(clearTimeout);
   screen.timers = [];
+  const { cfg } = screen;
   const { chapter, study } = p.entry;
-  const from = Math.max(0, p.ply - LEAD_UP);
-  // Coming back to a position I already missed: it still counts as missed.
-  const missed = loadSaved().missedAt === `${p.entry.key}#${p.ply}`;
-  const cur = { ...p, from, idx: from, phase: 'lead', hint: 0, missed, comment: '' };
+  const from = Math.max(0, p.ply - cfg.leadUp);
+  // Coming back to a drill I already missed: it still counts as missed.
+  const missedBefore = loadSaved(cfg).missedAt === `${p.entry.key}#${p.ply}`;
+  const cur = {
+    ...p, from, idx: from, asks: asksFrom(chapter, p.ply, cfg), ai: 0,
+    phase: 'lead', hint: 0, missed: new Set(), missedBefore, comment: '',
+  };
   screen.cur = cur;
-  save({ key: p.entry.key, ply: p.ply, ...(missed ? {} : { missedAt: null }) });
+  save(cfg, { key: p.entry.key, ply: p.ply, ...(missedBefore ? {} : { missedAt: null }) });
   screen.root.querySelector('#psStudy').textContent = study.name;
   screen.root.querySelector('#psSection').textContent = chapter.section || '';
   screen.root.querySelector('#psWrap').classList.remove('fading');
   screen.board.lock();
   screen.board.set(posAt(chapter, from), { instant: true });
   draw();
+  playTo(cur.asks[0], LEAD_DELAY, 300);
+}
+
+/** Play moves by themselves until ply `target` is next, then it's my move. */
+function playTo(target, delay, firstDelay = delay) {
+  const cur = screen.cur;
+  const { chapter } = cur.entry;
   const step = () => {
     if (cur !== screen?.cur) return;
-    if (cur.idx >= cur.ply) return myTurn();
+    if (cur.idx >= target) return myTurn();
     const m = chapter.moves[cur.idx];
     screen.board.set(posAt(chapter, cur.idx + 1));
+    // The opponent's comment stays up until I play the right move.
     cur.comment = m.color !== chapter.orientation ? m.comment : '';
     cur.idx++;
     draw();
-    // My turn starts right away (I can pick a piece while the last lead-up move is still sliding).
-    if (cur.idx >= cur.ply) return myTurn();
-    later(step, LEAD_DELAY);
+    // My turn starts right away (I can pick a piece while the last move is still sliding).
+    if (cur.idx >= target) return myTurn();
+    later(step, delay);
   };
-  later(step, 300);
+  cur.phase = 'lead';
+  later(step, firstDelay);
 }
 
 function myTurn() {
   const cur = screen.cur;
   const { chapter } = cur.entry;
   cur.phase = 'mine';
-  screen.board.allow(chapter.orientation, destsFor(chapter.moves[cur.ply].fenBefore));
+  cur.hint = 0;
+  screen.board.allow(chapter.orientation, destsFor(chapter.moves[cur.idx].fenBefore));
   draw();
 }
+
+const target = (cur) => cur.entry.chapter.moves[cur.asks[cur.ai]];
 
 function onUserMove(from, to, captured) {
   const cur = screen?.cur;
   if (!cur || cur.phase !== 'mine') return;
   const { chapter } = cur.entry;
-  const m = chapter.moves[cur.ply];
+  const ply = cur.asks[cur.ai];
+  const m = chapter.moves[ply];
   screen.board.lock();
 
   if (from === m.from && to === m.to) {
-    db.addAttempt(m.fenBefore, m.uci, !cur.missed).catch(() => {});
-    screen.board.set(posAt(chapter, cur.ply + 1)); // plays the sound
-    streak = cur.missed ? 0 : streak + 1;
-    save({ streak });
-    cur.idx = cur.ply + 1;
+    db.addAttempt(m.fenBefore, m.uci, !cur.missed.has(ply)).catch(() => {});
+    screen.board.set(posAt(chapter, ply + 1)); // plays the sound
+    cur.idx = ply + 1;
+    cur.ai++;
     cur.comment = '';
     if (m.comment) {
       cur.phase = 'check';
       cur.comment = m.comment;
       return draw();
     }
-    cur.phase = 'done';
     draw();
-    return later(next, NEXT_DELAY);
+    return goOn();
   }
 
   // A legal move that isn't the study move: it slides back, and the streak is gone.
   playMoveSound(captured ? 'capture' : 'move');
-  cur.missed = true;
-  breakStreak();
+  miss(cur, ply);
   cur.phase = 'bounce';
   draw();
   later(() => {
     if (cur !== screen?.cur) return;
-    screen.board.set(posAt(chapter, cur.ply), { silent: true });
-    screen.board.shapes(hintShapes(cur, m));
+    screen.board.set(posAt(chapter, ply), { silent: true });
+    screen.board.shapes(hintShapes(cur));
     later(() => {
       if (cur !== screen?.cur) return;
       cur.phase = 'mine';
@@ -257,21 +306,35 @@ function onUserMove(from, to, captured) {
   }, BOUNCE_DELAY);
 }
 
-/** A miss or a hint ends the streak right away (so leaving and coming back can't dodge it). */
-function breakStreak() {
-  const c = screen?.cur;
-  streak = 0;
-  save({ streak, missedAt: c ? `${c.entry.key}#${c.ply}` : null });
+/** After a right move (and its comment): the opponent replies and my next move, or the drill is done. */
+function goOn() {
+  const cur = screen.cur;
+  if (cur.ai < cur.asks.length) return playTo(cur.asks[cur.ai], REPLY_DELAY);
+  // Done: the streak grows only if every move was right first try.
+  const { cfg } = screen;
+  const clean = !cur.missed.size && !cur.missedBefore;
+  setStreak(cfg, clean ? streakOf(cfg) + 1 : 0);
+  cur.phase = 'done';
+  draw();
+  later(next, NEXT_DELAY);
 }
 
-function hintShapes(cur, m) {
-  const base = studyShapes(cur.entry.chapter, cur.ply);
+/** A miss or a hint ends the streak right away (so leaving and coming back can't dodge it). */
+function miss(cur, ply) {
+  cur.missed.add(ply);
+  setStreak(screen.cfg, 0, { missedAt: drillKey(cur) });
+}
+
+function hintShapes(cur) {
+  const ply = cur.asks[cur.ai];
+  const m = target(cur);
+  const base = studyShapes(cur.entry.chapter, ply);
   if (cur.hint >= 2) return [...base, { orig: m.from, brush: 'green' }, { orig: m.from, dest: m.to, brush: 'green' }];
   if (cur.hint >= 1) return [...base, { orig: m.from, brush: 'green' }];
   return base;
 }
 
-/** Next position: the board fades briefly while it switches. */
+/** Next drill: the board fades briefly while it switches. */
 function next() {
   if (!screen) return;
   const p = pickNext();
@@ -282,22 +345,26 @@ function next() {
 // --- Drawing -------------------------------------------------------------------------
 
 function draw() {
-  const cur = screen.cur;
+  const { cur, cfg } = screen;
   const { chapter } = cur.entry;
   const $ = (id) => screen.root.querySelector(`#${id}`);
 
   const s = $('psStreak');
-  s.lastChild.textContent = String(streak);
-  s.classList.toggle('on', streak > 0);
+  const n = streakOf(cfg);
+  s.lastChild.textContent = String(n);
+  s.classList.toggle('on', n > 0);
 
-  // Moves: just the lead-up, then my move (green / red) or "…".
+  // Moves since the lead-up start: asked ones green / red, the rest bold; "…" when it's my move.
+  const asked = new Set(cur.asks);
   const moves = [];
-  for (let i = cur.from; i < Math.min(cur.idx, cur.ply); i++) {
-    const now = i === cur.ply - 1 && cur.idx <= cur.ply;
-    moves.push(`<span class="mv opp${now ? ' now' : ''}">${esc(moveLabel(chapter, i, i === cur.from))}</span>`);
+  for (let i = cur.from; i < cur.idx; i++) {
+    let cls = 'mv opp';
+    if (asked.has(i)) cls = cur.missed.has(i) ? 'mv miss' : 'mv ok';
+    else if (i === cur.idx - 1 && cur.phase !== 'done' && cur.phase !== 'check') cls += ' now';
+    moves.push(`<span class="${cls}">${esc(moveLabel(chapter, i, i === cur.from))}</span>`);
   }
-  if (cur.idx > cur.ply) moves.push(`<span class="mv ${cur.missed ? 'miss' : 'ok'}">${esc(moveLabel(chapter, cur.ply, cur.ply === cur.from))}</span>`);
-  else if (cur.phase === 'mine' || cur.phase === 'bounce') moves.push('<span class="mv turn">…</span>');
+  if (cur.phase === 'mine' || cur.phase === 'bounce') moves.push('<span class="mv turn">…</span>');
+  if (cfg.ask > 1) moves.push(`<span class="ps-count">${Math.min(cur.ai + (cur.phase === 'mine' || cur.phase === 'bounce' ? 1 : 0), cur.asks.length)} / ${cur.asks.length}</span>`);
 
   const waiting = cur.phase === 'check';
   const comment = cur.comment
@@ -319,14 +386,12 @@ function onClick(e) {
   const cur = screen.cur;
   if (btn.dataset.act === 'hint' && cur.phase === 'mine' && cur.hint < 2) {
     cur.hint++;
-    cur.missed = true; // a hint counts as a miss
-    breakStreak();
-    screen.board.shapes(hintShapes(cur, cur.entry.chapter.moves[cur.ply]));
+    miss(cur, cur.asks[cur.ai]); // a hint counts as a miss
+    screen.board.shapes(hintShapes(cur));
     draw();
   } else if (btn.dataset.act === 'check' && cur.phase === 'check') {
-    cur.phase = 'done';
     cur.comment = '';
     draw();
-    next();
+    goOn();
   }
 }
