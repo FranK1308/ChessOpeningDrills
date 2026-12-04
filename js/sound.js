@@ -1,12 +1,31 @@
-// Piece sounds: wood knocks (Kenney "Impact Sounds", CC0) for move, capture and check,
-// in sounds/ (see sounds/LICENSE.md).
+// Piece sounds: Lichess's "Standard" set (Move, Capture, Check), loaded straight from lichess.org
+// (Lichess serves them for other sites to use; they're not copied into this repo, since Lichess
+// doesn't allow redistributing them). If they can't be loaded (e.g. offline), the wood knocks in
+// sounds/ (Kenney "Impact Sounds", CC0, see sounds/LICENSE.md) are used instead.
 // Played through Web Audio so they start instantly and can overlap.
 //
 // Phones only allow sound after the user has touched the page, so the audio is switched on
 // (and the files decoded) at the first tap. On iPhone the sounds follow the silent switch and
 // don't stop other audio (e.g. music) that's playing.
 
-const FILES = { move: 'sounds/Move.wav', capture: 'sounds/Capture.wav', check: 'sounds/Check.wav' };
+const LICHESS = 'https://lichess1.org/assets/sound/standard/';
+const FILES = {
+  move: [`${LICHESS}Move.mp3`, 'sounds/Move.wav'],
+  capture: [`${LICHESS}Capture.mp3`, 'sounds/Capture.wav'],
+  // The Standard set has no real check sound (its Check.mp3 is silent): like Lichess, a check plays the move sound.
+  check: [`${LICHESS}Move.mp3`, 'sounds/Check.wav'],
+};
+
+/** Decode the first of `urls` that loads. */
+async function load(urls) {
+  for (const url of urls) {
+    try {
+      const data = await (await fetch(url)).arrayBuffer();
+      return await new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail));
+    } catch { /* try the next one */ }
+  }
+  return null;
+}
 
 let ctx = null;
 const buffers = {};
@@ -28,12 +47,8 @@ function audio() {
     if (navigator.audioSession) navigator.audioSession.type = 'ambient';
   } catch { /* older browsers */ }
   ctx = new AC();
-  for (const [kind, url] of Object.entries(FILES)) {
-    fetch(url)
-      .then((r) => r.arrayBuffer())
-      .then((data) => new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail)))
-      .then((buf) => { buffers[kind] = buf; })
-      .catch(() => { /* that sound stays silent */ });
+  for (const [kind, urls] of Object.entries(FILES)) {
+    load(urls).then((buf) => { if (buf) buffers[kind] = buf; });
   }
   return ctx;
 }

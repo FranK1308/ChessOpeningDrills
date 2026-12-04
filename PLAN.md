@@ -42,8 +42,9 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 - **Simple record** for each of my moves: times right and times wrong. It's tied to the position and move,
   so editing or reordering studies on Lichess doesn't reset it.
 
-**Piece sounds:** every move on a board plays a wood-on-wood sound (Kenney "Impact Sounds", CC0:
-light knock = move, medium = capture, heavy = check, in `sounds/`), in Preview, Lines and anywhere else pieces move; jumps (switching lines) are silent.
+**Piece sounds:** every move on a board plays Lichess's "Standard" sounds (Move, Capture; a check plays Move, as on Lichess), loaded
+from lichess.org at runtime (not copied into the repo: Lichess doesn't allow redistributing them).
+Fallback when they can't load: wood knocks in `sounds/` (Kenney "Impact Sounds", CC0), in Preview, Lines and anywhere else pieces move; jumps (switching lines) are silent.
 On/off switch on the Account screen. On iPhone it follows the silent switch.
 
 ## Modes
