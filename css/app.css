@@ -380,7 +380,7 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .mv.turn { color: var(--accent); font-weight: 700; }
 .ln-comment { display: flex; align-items: center; gap: 10px; }
 .ln-comment .text { flex: 1; min-width: 0; }
-.ln-comment.waiting { border-color: var(--accent); }
+.ln-comment.waiting { border-color: var(--accent); cursor: pointer; } /* tap anywhere on it to go on */
 /* The ✓ is no taller than a line of text, with a bigger tap area around it. */
 .ln-check {
   flex: none; width: 38px; height: 38px; margin: -8px -4px -8px 0; padding: 0; border: 0;

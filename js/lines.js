@@ -343,7 +343,7 @@ function draw() {
   });
   if (run.phase === 'mine' || run.phase === 'bounce') moves.push('<span class="mv turn">…</span>');
   const comment = run.comment
-    ? `<div class="comment ln-comment${run.phase === 'check' ? ' waiting' : ''}">
+    ? `<div class="comment ln-comment${run.phase === 'check' ? ' waiting' : ''}"${run.phase === 'check' ? ' data-act="check"' : ''}>
         <span class="text">${esc(run.comment)}</span>
         ${run.phase === 'check' ? `<button class="ln-check" data-act="check" aria-label="Got it, continue"><span>${ICONS.check}</span></button>` : ''}
       </div>`

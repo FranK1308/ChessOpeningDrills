@@ -1,11 +1,12 @@
-// Piece sounds: Lichess's "SFX" set (Move, Capture, Check), in sounds/ (see sounds/LICENSE.md).
+// Piece sounds: wood knocks (Kenney "Impact Sounds", CC0) for move, capture and check,
+// in sounds/ (see sounds/LICENSE.md).
 // Played through Web Audio so they start instantly and can overlap.
 //
 // Phones only allow sound after the user has touched the page, so the audio is switched on
 // (and the files decoded) at the first tap. On iPhone the sounds follow the silent switch and
 // don't stop other audio (e.g. music) that's playing.
 
-const FILES = { move: 'sounds/Move.mp3', capture: 'sounds/Capture.mp3', check: 'sounds/Check.mp3' };
+const FILES = { move: 'sounds/Move.wav', capture: 'sounds/Capture.wav', check: 'sounds/Check.wav' };
 
 let ctx = null;
 const buffers = {};
