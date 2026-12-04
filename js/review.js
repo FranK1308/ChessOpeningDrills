@@ -4,7 +4,7 @@
 
 import { ICONS } from './ui.js';
 
-export const canReview = (phase) => phase === 'mine' || phase === 'check' || phase === 'done' || phase === 'end';
+export const canReview = (phase) => phase === 'mine' || phase === 'check';
 
 /** The footer row: ‹ › and, while looking back, "Continue" in place of `main` (the Hint button). */
 export function stepRow({ viewing, canBack, canFwd, main }) {

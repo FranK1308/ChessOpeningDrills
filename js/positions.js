@@ -407,16 +407,18 @@ function draw() {
 
   const canHint = cur.phase === 'mine' && cur.hint < 2;
   const label = cur.hint === 0 ? 'Hint' : cur.hint === 1 ? 'Show the move' : 'Hint shown';
+  // Drill done: just Continue (play the rest of the line) / Next drill, no ‹ ›. Line over: Next drill.
+  if (cur.phase === 'done' || cur.phase === 'end') {
+    $('psFooter').innerHTML = `<div class="step-row">${cur.phase === 'done'
+      ? '<button class="btn grow" data-act="more">Continue</button><button class="btn primary grow" data-act="nextdrill">Next drill</button>'
+      : `<button class="btn primary grow" data-act="nextdrill">Next drill ${ICONS.arrowRight}</button>`}</div>`;
+    return;
+  }
   $('psFooter').innerHTML = stepRow({
     viewing,
     canBack: tappable && (viewing ? cur.view > 0 : cur.idx > 0),
     canFwd: tappable && viewing,
-    // Drill done: Continue (play the rest of the line) / Next drill. Line over: Next drill.
-    main: cur.phase === 'done'
-      ? `<button class="btn grow" data-act="more">Continue</button><button class="btn primary grow" data-act="nextdrill">Next drill</button>`
-      : cur.phase === 'end'
-        ? `<button class="btn primary grow" data-act="nextdrill">Next drill ${ICONS.arrowRight}</button>`
-        : `<button class="btn grow ln-hint" data-act="hint" ${canHint ? '' : 'disabled'}>${ICONS.bulb}${label}</button>`,
+    main: `<button class="btn grow ln-hint" data-act="hint" ${canHint ? '' : 'disabled'}>${ICONS.bulb}${label}</button>`,
   });
 }
 
