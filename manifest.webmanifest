@@ -1,6 +1,6 @@
 {
-  "name": "Drills",
-  "short_name": "Drills",
+  "name": "COD · Chess Opening Drills",
+  "short_name": "COD",
   "description": "Drill your chess opening repertoire from your Lichess studies.",
   "id": "./",
   "start_url": "./",

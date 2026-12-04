@@ -1,7 +1,7 @@
 # OpeningsApp — plan
 
 A web app for drilling my chess opening repertoire from my Lichess studies.
-Pinned to the phone home screen as **Drills** (PWA). Works on iPhone and Android.
+Pinned to the phone home screen as **COD** (Chess Opening Drills; PWA). Works on iPhone and Android.
 Hosted on **GitHub Pages**.
 
 ## Lichess connection
@@ -104,9 +104,16 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
 - **Saving:** only the button at the bottom saves (the set, or the set selection). Going back discards changes
   (asks "Discard your changes?" first if something changed). **Built 2026-12-04.**
 
+## Next
+
+1. **Stats** (next up): use the right/wrong record of every move.
+2. Then **smarter picking** in Positions and Streaks (weighting, misses sooner), based on the stats.
+
+Open: stray arrows in Lines (collecting data with the temporary readout under the board).
+
 ## Later
 
-- **Section starting moves.** Use a section header's own moves and comments (e.g. show them in Preview).
+- **Section starting moves.** A section header's own moves and comments stay unused (decided 2026-12-04).
 - **Mode 3 weighting.** Refine the random picks instead of purely random: some positions come up more often in
   real games, and some lines go deeper than others.
 - Branching lines: several replies saved in one position.

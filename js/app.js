@@ -42,7 +42,11 @@ async function boot() {
   if (justLoggedIn && state.selected.length === 0) location.hash = '#/choose';
   render();
 
-  window.addEventListener('hashchange', () => { onRouteChange(); render(); window.scrollTo(0, 0); });
+  initHistory();
+  // popstate also fires when stepping back to an entry with the same address (no hashchange then);
+  // both can fire for one move, so onHashChange skips the second.
+  window.addEventListener('hashchange', onHashChange);
+  window.addEventListener('popstate', onHashChange);
   document.addEventListener('visibilitychange', () => {
     // A pinned app often resumes instead of reloading: sync again when it comes back.
     const stale = Date.now() - (state.lastSync?.at || 0) > 60_000;
@@ -115,6 +119,57 @@ function registerServiceWorker() {
 }
 
 // --- Routing -------------------------------------------------------------------
+
+// Back (Android back swipe, browser back) always goes to the parent screen, never back into a
+// screen I came out of. The browser history is kept shaped like the screen tree:
+// Home → screen (Lines, Practice sets, Preview, …) → sub-screen (a set, a study).
+const normHash = (h) => (!h || h === '#' ? '#/' : h);
+function parentHash(hash) {
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) return null;
+  if (parts.length > 1) return `#/${parts[0] === 'set' ? 'sets' : parts[0]}`;
+  return '#/';
+}
+/** ['#/', '#/sets', '#/set/abc'] for '#/set/abc'. */
+function chain(hash) {
+  const out = [];
+  for (let h = normHash(hash); h; h = parentHash(h)) out.unshift(h);
+  return out;
+}
+let currentHash = '#/';
+
+/** On start: put the parent screens under the current one, so back walks up from there. */
+function initHistory() {
+  currentHash = normHash(location.hash);
+  const c = chain(currentHash);
+  history.replaceState({ depth: 0 }, '', c[0]);
+  c.slice(1).forEach((h, i) => history.pushState({ depth: i + 1 }, '', h));
+}
+
+let goingUp = false; // stepping back to a parent's entry: ignore events until we land there
+
+function onHashChange() {
+  const next = normHash(location.hash);
+  if (goingUp) {
+    if (history.state?.depth === undefined) return;
+    goingUp = false;
+  } else if (next === currentHash && history.state?.depth !== undefined) return; // already handled
+  if (history.state?.depth === undefined) {
+    // A new history entry (a link, or the app moving on, e.g. after saving a set).
+    const up = chain(currentHash).indexOf(next);
+    if (up !== -1 && next !== currentHash) {
+      // Going up to a parent: step back to its entry instead, so no screen is left above it.
+      goingUp = true;
+      history.go(-(chain(currentHash).length - up));
+      return; // landing there fires hashchange again
+    }
+    history.replaceState({ depth: chain(next).length - 1 }, '', next);
+  }
+  currentHash = next;
+  onRouteChange();
+  render();
+  window.scrollTo(0, 0);
+}
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');

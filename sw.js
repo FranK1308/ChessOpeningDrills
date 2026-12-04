@@ -3,6 +3,7 @@
 // Lichess requests are never touched here; studies are stored in IndexedDB by the app.
 
 const CACHE = 'drills-v3';
+const SOUND_CACHE = 'drills-sounds'; // Lichess piece sounds, kept across app updates
 const APP_FILES = [
   './',
   './index.html',
@@ -42,7 +43,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SOUND_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -50,6 +51,19 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
+  // Lichess's piece sounds (see js/sound.js): keep a copy on the device once loaded, so they
+  // still play offline. Cache first; they never change.
+  if (req.method === 'GET' && url.origin === 'https://lichess1.org' && url.pathname.startsWith('/assets/sound/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SOUND_CACHE);
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
   event.respondWith((async () => {
