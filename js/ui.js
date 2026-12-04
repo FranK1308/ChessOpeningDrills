@@ -38,6 +38,7 @@ export const ICONS = {
   home: svg('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>'),
   next: svg('<path d="M9 18l6-6-6-6" stroke-width="2.4"/>'),
   arrowRight: svg('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>'),
+  caret: svg('<path d="M6 9l6 6 6-6" stroke-width="2.4"/>'),
 };
 
 /** Round home button for the top bar's right side. */

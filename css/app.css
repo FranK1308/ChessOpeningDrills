@@ -265,18 +265,34 @@ button.card:active, a.card:active { transform: scale(0.99); }
 /* --- Line viewer ---------------------------------------------------------- */
 .line-switch {
   display: flex; align-items: center; gap: 6px;
-  width: 100%; max-width: 640px; margin: 0 auto; padding: 6px 16px; box-sizing: border-box;
+  width: 100%; max-width: 640px; margin: 0 auto; padding: 10px 16px 12px; box-sizing: border-box;
 }
+/* Line header: bold name + ▾ (tap = list), faint count, progress underneath. */
 .line-name {
-  flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
-  font-weight: 600; font-size: 15px; gap: 8px;
-  touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px;
+  padding: 4px 0 2px; border: 0; background: transparent; color: var(--text); text-align: left;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer;
 }
-.line-name .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.line-name .count { flex: none; color: var(--muted); opacity: 0.75; font-weight: 500; font-size: 13px; }
-.line-name { cursor: pointer; }
+.line-name .row { display: flex; align-items: baseline; gap: 10px; width: 100%; }
+.line-name .name-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.line-name .name {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
+}
+.line-name .name-wrap svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.line-name .count {
+  flex: none; color: var(--muted); opacity: 0.75; font-weight: 500; font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.progress { display: flex; gap: 3px; width: 100%; height: 3px; }
+.progress .seg { flex: 1; border-radius: 2px; background: var(--line); }
+.progress .seg.done { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.progress .seg.on { background: var(--accent); }
+.progress.bar { position: relative; border-radius: 2px; background: var(--line); overflow: hidden; }
+.progress .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--accent); }
+/* Line viewer: horizontal swipes change line, so the browser may only scroll vertically. */
+.viewer-mode { touch-action: pan-y; }
+.viewer-mode .line-menu { touch-action: pan-y; }
 .line-switch { position: relative; }
 .line-menu {
   position: absolute; z-index: 20; left: 16px; right: 16px; top: calc(100% - 2px);

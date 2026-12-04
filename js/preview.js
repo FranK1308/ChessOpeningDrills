@@ -107,9 +107,13 @@ export function renderLine(root, study, groupKey) {
   root.innerHTML = `
     ${topbar({ title: esc(title), back, right: homeButton() })}
     <div class="line-switch">
-      <div class="line-name" id="lineSwipe" role="button" aria-haspopup="listbox" aria-expanded="false" tabindex="0">
-        <span class="name" id="lineName"></span><span class="count" id="lineCount"></span>
-      </div>
+      <button class="line-name" id="lineSwipe" aria-haspopup="listbox" aria-expanded="false">
+        <span class="row">
+          <span class="name-wrap"><span class="name" id="lineName"></span>${ICONS.caret}</span>
+          <span class="count" id="lineCount"></span>
+        </span>
+        <span class="progress" id="lineProgress"></span>
+      </button>
       <div class="line-menu" id="lineMenu" role="listbox" hidden>${lineMenu(isAll ? groups : null, lines)}</div>
     </div>
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
@@ -132,7 +136,12 @@ export function renderLine(root, study, groupKey) {
     const step = viewer.step;
 
     $('lineName').textContent = lineLabel(chapter);
-    $('lineCount').textContent = `${viewer.line + 1}/${lines.length}`;
+    $('lineCount').textContent = `${viewer.line + 1} / ${lines.length}`;
+    // Up to 12 lines: one segment per line. More: one bar that fills up (no hairline segments).
+    $('lineProgress').innerHTML = lines.length <= 12
+      ? lines.map((_, i) => `<span class="seg${i === viewer.line ? ' on' : i < viewer.line ? ' done' : ''}"></span>`).join('')
+      : `<span class="fill" style="width:${((viewer.line + 1) / lines.length) * 100}%"></span>`;
+    $('lineProgress').classList.toggle('bar', lines.length > 12);
     root.querySelectorAll('#lineMenu [data-line]').forEach((b) => {
       const on = Number(b.dataset.line) === viewer.line;
       b.classList.toggle('current', on);
@@ -174,8 +183,7 @@ export function renderLine(root, study, groupKey) {
     draw();
   };
 
-
-  // The line name: swipe left = next line, swipe right = previous line, tap = list of lines.
+  // Tap the line name = list of lines.
   const menu = $('lineMenu');
   const swipe = $('lineSwipe');
   const setMenu = (open) => {
@@ -183,16 +191,23 @@ export function renderLine(root, study, groupKey) {
     swipe.setAttribute('aria-expanded', open);
     if (open) menu.querySelector('.current')?.scrollIntoView({ block: 'center' });
   };
-  let swipeX = null;
-  swipe.addEventListener('pointerdown', (e) => { swipeX = e.clientX; });
-  swipe.addEventListener('pointerup', (e) => {
-    if (swipeX === null) return;
-    const dx = e.clientX - swipeX;
-    swipeX = null;
-    if (Math.abs(dx) > 40) { setMenu(false); goLine(dx < 0 ? 1 : -1); } else setMenu(menu.hidden);
-  });
-  swipe.addEventListener('pointercancel', () => { swipeX = null; });
+  let swiped = false; // a swipe that ended on the name shouldn't also open the list
+  swipe.addEventListener('click', () => { if (!swiped) setMenu(menu.hidden); });
   swipe.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu(menu.hidden); } });
+
+  // Swipe left/right anywhere below the top bar = next/previous line.
+  root.classList.add('viewer-mode');
+  let start = null;
+  root.onpointerup = (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    start = null;
+    swiped = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5;
+    if (swiped) { setMenu(false); goLine(dx < 0 ? 1 : -1); }
+    setTimeout(() => { swiped = false; }, 0);
+  };
+  root.onpointercancel = () => { start = null; };
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-line]');
     if (!b) return;
@@ -204,6 +219,8 @@ export function renderLine(root, study, groupKey) {
   // Close the list when tapping anywhere else.
   root.onpointerdown = (e) => {
     if (!menu.hidden && !menu.contains(e.target) && !swipe.contains(e.target)) setMenu(false);
+    // Swipes start anywhere except the top bar (and not inside the open line list, which scrolls).
+    start = e.target.closest('.topbar, .line-menu') ? null : { x: e.clientX, y: e.clientY };
   };
   $('prev').onclick = () => { if (viewer.step > 0) { viewer.step--; draw(); } };
   $('next').onclick = (e) => {
@@ -220,7 +237,9 @@ export function renderLine(root, study, groupKey) {
 /** Leaving the viewer: free the board. */
 export function leaveLine() {
   if (viewer?.board) { viewer.board.destroy(); viewer.board = null; }
-  document.getElementById('app').onpointerdown = null;
+  const root = document.getElementById('app');
+  root.onpointerdown = root.onpointerup = root.onpointercancel = null;
+  root.classList.remove('viewer-mode');
 }
 
 /** A line's display name (one-line sections use the clean section name, without dashes). */
