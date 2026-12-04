@@ -8,6 +8,7 @@ import * as preview from './preview.js';
 import * as sets from './sets.js';
 import { startLogin, AuthError, OfflineError } from './lichess.js';
 import { esc, plural, initial, ago, ICONS, topbar } from './ui.js';
+import { soundOn, setSoundOn, playMoveSound } from './sound.js';
 
 const root = document.getElementById('app');
 
@@ -313,20 +314,24 @@ function renderChoose() {
 }
 
 function renderAccount() {
-  const last = state.lastSync?.at;
+  // No sync button: the app syncs every time it's opened or refreshed.
   root.innerHTML = `
     ${topbar({ title: 'Account', back: '#/' })}
     <main class="content">
       <div class="panel">
         <div class="kv"><span>Lichess account</span><span>${esc(state.auth.username)}</span></div>
-        <div class="kv"><span>Last synced</span><span>${last ? esc(ago(last)) : 'never'}</span></div>
+        <div class="kv switch-row"><span>Sound</span><button class="switch" id="sound" role="switch" aria-label="Sound" aria-checked="${soundOn()}"></button></div>
       </div>
       <div class="stack">
-        <button class="btn block" id="sync" ${state.syncing ? 'disabled' : ''}>${state.syncing ? 'Syncing…' : 'Sync now'}</button>
         <button class="btn block danger" id="logout">Log out</button>
       </div>
     </main>`;
-  root.querySelector('#sync').onclick = () => runSync();
+  root.querySelector('#sound').onclick = (e) => {
+    const on = !soundOn();
+    setSoundOn(on);
+    e.currentTarget.setAttribute('aria-checked', on);
+    if (on) playMoveSound();
+  };
   root.querySelector('#logout').onclick = async () => {
     if (!confirm('Log out of Lichess? Imported studies are removed from this device. Your practice history stays.')) return;
     await syncer.logout();

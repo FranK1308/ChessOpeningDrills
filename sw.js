@@ -15,6 +15,7 @@ const APP_FILES = [
   './js/sync.js',
   './js/ui.js',
   './js/board.js',
+  './js/sound.js',
   './js/preview.js',
   './js/sets.js',
   './vendor/chess.js',

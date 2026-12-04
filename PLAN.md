@@ -42,14 +42,35 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 - **Simple record** for each of my moves: times right and times wrong. It's tied to the position and move,
   so editing or reordering studies on Lichess doesn't reset it.
 
+**Piece sounds:** every move on a board plays a short wooden "tock" (a double knock for a capture), in
+Preview, Lines and anywhere else pieces move; jumps (switching lines) are silent. Made in code (Web Audio),
+no sound files. On iPhone it follows the silent switch.
+
 ## Modes
 
 1. **Preview:** go through chapters and step through their lines, with comments and arrows.
 2. **Train lines:** the computer plays the opponent's moves, and I play the move saved in the study.
-   - Wrong move (anything not in the study) → the piece moves back.
+   - Tapping one of my pieces marks where it can legally go: a green dot, a ring on a capture (like Lichess).
+     Tapping a square it can't reach just drops the selection (not a mistake).
+   - Wrong move (a legal move that isn't in the study) → the piece goes to that square, then slides back to where it came from.
    - **Hint** button → shows which piece to move.
-   - Comment on **my** move → pops up after I play it correctly.
-   - Comment on the **opponent's** move → pops up after they play it, before I move.
+   - Right move with **no comment** on it → the opponent's reply plays automatically.
+   - Comment on **my** move → pops up after I play it correctly, with a ✓ button next to it; the opponent
+     replies only once I tap ✓ (I've read it).
+   - Comment on the **opponent's** move → pops up after they play it and stays visible until I play the
+     right move (no ✓ needed).
+   - **Order:** random from the practice-set pool, every line once before any repeats.
+   - **Session:** endless, until I leave. No status text or stats on the screen for now (stats will be
+     shown another way, to be decided); my moves in the move list are green (first try) or red (not).
+   - **Hint:** first tap highlights the piece, second tap shows the move as an arrow. Using a hint
+     counts as a mistake on that move.
+   - **Line end:** if the last move has a comment, it waits for the ✓ like any comment on my move. Then (or
+     straight away if there's no comment) a short summary replaces the comment and move list:
+     "Line complete  x / y" (my moves right first try / my moves in the line) and the moves I missed as
+     red chips (e.g. 3...g6); with no misses: "Perfect! Every move right first try." in green. Buttons: **Redo misses** and **Redo line** side by side, **Next line** below.
+     Redo misses = replay only the positions I got wrong, each with a quick lead-up (greyed out if no misses).
+   - Only the study and section are shown, never the line name (it would give the moves away).
+   - Design: "Lines" page of the design canvas (decided 2026-12-04).
 3. **Random positions:** a random position (my move) from a random line, with a quick lead-up of the moves before it.
    I play the correct move, then the next random position follows, and so on.
    Same rules as mode 2 for wrong moves, hints and comments.
@@ -76,7 +97,6 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
 
 ## Decide when we get there
 
-- Order of chapters in mode 2.
 - How long the lead-up in mode 3 is.
 - Procedure for choosing what to train.
 - GitHub repo name.

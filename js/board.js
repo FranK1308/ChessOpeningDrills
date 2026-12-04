@@ -2,6 +2,9 @@
 // Board colors match the user's Lichess board; see .cg-wrap rules in css/app.css.
 
 import { Chessground } from '../vendor/chessground/chessground.min.js';
+import { playMoveSound } from './sound.js';
+
+const pieceCount = (fen) => (fen.split(' ')[0].match(/[a-z]/gi) || []).length;
 
 /**
  * Create a board in `el`.
@@ -20,9 +23,15 @@ export function createBoard(el, pos) {
   });
   const onResize = () => cg.redrawAll();
   window.addEventListener('resize', onResize);
+  let fen = pos.fen;
   return {
-    /** Show a position. `instant` skips the piece animation (e.g. when switching lines). */
+    /**
+     * Show a position. `instant` skips the piece animation and the sound (e.g. when switching lines).
+     * Otherwise a changed position plays the move sound (capture sound when a piece left the board).
+     */
     set(next, { instant = false } = {}) {
+      if (!instant && next.fen !== fen) playMoveSound(pieceCount(next.fen) < pieceCount(fen) ? 'capture' : 'move');
+      fen = next.fen;
       if (instant) cg.set({ animation: { enabled: false } });
       cg.set({ fen: next.fen, orientation: next.orientation, lastMove: next.lastMove });
       cg.setAutoShapes(next.shapes || []);
