@@ -75,6 +75,23 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
 3. **Random positions:** a random position (my move) from a random line, with a quick lead-up of the moves before it.
    I play the correct move, then the next random position follows, and so on.
    Same rules as mode 2 for wrong moves, hints and comments.
+   - **Lead-up:** the last 2 moves (my previous move + the opponent's reply) play quickly, then it's my move.
+     The move list shows just those moves.
+   - **After the right move:** if it has a comment, it waits for the ✓ (or a tap on the comment); otherwise
+     the next position starts by itself after a short pause.
+   - **Session:** endless, with a **streak** counter (positions right first try in a row; a miss or hint resets it).
+   - **Picking:** purely random from the practice-set pool for now (misses don't come back sooner).
+   - **Skip the shared start:** in each section, the moves all its lines have in common (until they first
+     differ) are never picked; only my moves from the point where the lines drift apart can come up.
+     The split point is found by comparing the lines with each other move by move: it's the first move
+     where two lines play *different* moves. A line that just stops early (not fully entered) doesn't
+     count as drifting apart, so it can't pull the split point forward.
+     Section header chapters (the "---- Name ----" title chapters) are left out of the comparison: they
+     only give the section its name.
+     Worked out from all lines of the section in the study (not just the ones in my practice sets), so
+     picking a single line from a section doesn't make every move "shared".
+     One-line sections and lines with no section: compared with the other lines of the whole study instead.
+   - Design: "Positions" page of the design canvas (decided 2026-12-04).
 
 **Choosing what to train** (modes 2 and 3): **practice sets** (built 2026-12-04; see the
 "Practice sets" page of the design canvas).
@@ -98,7 +115,6 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
 
 ## Decide when we get there
 
-- How long the lead-up in mode 3 is.
 - Procedure for choosing what to train.
 - GitHub repo name.
 
@@ -107,4 +123,4 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
 1. Core: **built** (2026-12-03), live on GitHub Pages and working on my phone. Sections added 2026-12-04.
 2. Mode 1: Preview: **built** 2026-12-04 (Studies → Sections → line viewer with board, comments, arrows).
 3. Mode 2: Train lines: **built** 2026-12-04 (#/lines). Study arrows/circles are shown with the move they belong to (like its comment) and stay on the board at the end of the line.
-4. Mode 3: Random positions
+4. Mode 3: Random positions: **built** 2026-12-04 (#/positions).

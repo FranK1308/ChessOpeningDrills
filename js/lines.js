@@ -87,7 +87,7 @@ export function renderLines(root, ctx) {
 // --- Picking lines -----------------------------------------------------------------
 
 /** Every line in the active practice sets that has at least one move of mine: key → { study, chapter }. */
-function practiceLines(ctx) {
+export function practiceLines(ctx) {
   const keys = pool(ctx.active, ctx.studies, ctx.mySets);
   const out = new Map();
   for (const study of ctx.studies) {
@@ -153,7 +153,7 @@ function startRun(entry, mode, targets) {
 function later(fn, ms) { screen.timers.push(setTimeout(fn, ms)); }
 
 /** Position before ply `i`, with the study's arrows/circles on the move just played (shown like its comment). */
-function posAt(chapter, i) {
+export function posAt(chapter, i) {
   const m = chapter.moves[i - 1];
   return {
     fen: m ? m.fenAfter : chapter.startFen,
@@ -163,7 +163,7 @@ function posAt(chapter, i) {
   };
 }
 
-function studyShapes(chapter, i) {
+export function studyShapes(chapter, i) {
   const m = chapter.moves[i - 1];
   return (m ? m.shapes : chapter.intro.shapes) || [];
 }
@@ -224,7 +224,7 @@ function myTurn() {
 }
 
 /** Where each of my pieces can go (legal moves), for the green dots. */
-function destsFor(fen) {
+export function destsFor(fen) {
   const dests = new Map();
   try {
     for (const mv of new Chess(fen).moves({ verbose: true })) {
@@ -372,7 +372,7 @@ function draw() {
 }
 
 /** "1.d4", "f5", or "1...f5" when a line starts with Black's move (`full`: always with a number). */
-function moveLabel(chapter, i, full = false) {
+export function moveLabel(chapter, i, full = false) {
   const m = chapter.moves[i];
   const num = m.fenBefore.split(' ')[5];
   if (m.color === 'white') return `${num}.${m.san}`;
