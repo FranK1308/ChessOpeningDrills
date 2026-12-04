@@ -20,8 +20,18 @@ const LEAD_DELAY = 450; // ms between lead-up moves
 const NEXT_DELAY = 700; // ms after a right move (without a comment) before the next position
 const BOUNCE_DELAY = 380;
 
-let streak = 0; // kept while the app is open
 let screen = null; // { root, board, timers, entries, picks, cur }
+
+// The streak and the position I'm on survive leaving the screen (and closing the app):
+// coming back continues with the same position. This device only.
+const SAVE_KEY = 'drills.positions';
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; }
+}
+function save(patch) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...loadSaved(), ...patch })); } catch { /* private mode */ }
+}
+let streak = loadSaved().streak || 0;
 
 export function leavePositions() {
   if (!screen) return;
@@ -65,7 +75,7 @@ export function renderPositions(root, ctx) {
     </div>`;
 
   screen = { root, board: null, timers: [], picks, cur: null, last: null };
-  const first = pickNext();
+  const first = savedPosition(picks) || pickNext();
   screen.board = createBoard(root.querySelector('#psBoard'), posAt(first.entry.chapter, 0), { onUserMove });
   root.onclick = onClick;
   // TEMPORARY (stray-arrow hunt): same readout as in Lines.
@@ -138,6 +148,15 @@ export function candidates(entries) {
   return byLine;
 }
 
+/** The position I was on when I left, if it can still come up (practice sets / studies may have changed). */
+function savedPosition(picks) {
+  const { key, ply } = loadSaved();
+  const line = picks.find((l) => l.entry.key === key);
+  if (!line || !line.plies.includes(ply)) return null;
+  screen.last = `${key}#${ply}`;
+  return { entry: line.entry, ply };
+}
+
 /** A random line, then a random position in it (never the same position twice in a row). */
 function pickNext() {
   const { picks } = screen;
@@ -161,8 +180,11 @@ function start(p) {
   screen.timers = [];
   const { chapter, study } = p.entry;
   const from = Math.max(0, p.ply - LEAD_UP);
-  const cur = { ...p, from, idx: from, phase: 'lead', hint: 0, missed: false, comment: '' };
+  // Coming back to a position I already missed: it still counts as missed.
+  const missed = loadSaved().missedAt === `${p.entry.key}#${p.ply}`;
+  const cur = { ...p, from, idx: from, phase: 'lead', hint: 0, missed, comment: '' };
   screen.cur = cur;
+  save({ key: p.entry.key, ply: p.ply, ...(missed ? {} : { missedAt: null }) });
   screen.root.querySelector('#psStudy').textContent = study.name;
   screen.root.querySelector('#psSection').textContent = chapter.section || '';
   screen.root.querySelector('#psWrap').classList.remove('fading');
@@ -203,6 +225,7 @@ function onUserMove(from, to, captured) {
     db.addAttempt(m.fenBefore, m.uci, !cur.missed).catch(() => {});
     screen.board.set(posAt(chapter, cur.ply + 1)); // plays the sound
     streak = cur.missed ? 0 : streak + 1;
+    save({ streak });
     cur.idx = cur.ply + 1;
     cur.comment = '';
     if (m.comment) {
@@ -218,6 +241,7 @@ function onUserMove(from, to, captured) {
   // A legal move that isn't the study move: it slides back, and the streak is gone.
   playMoveSound(captured ? 'capture' : 'move');
   cur.missed = true;
+  breakStreak();
   cur.phase = 'bounce';
   draw();
   later(() => {
@@ -231,6 +255,13 @@ function onUserMove(from, to, captured) {
       draw();
     }, 220);
   }, BOUNCE_DELAY);
+}
+
+/** A miss or a hint ends the streak right away (so leaving and coming back can't dodge it). */
+function breakStreak() {
+  const c = screen?.cur;
+  streak = 0;
+  save({ streak, missedAt: c ? `${c.entry.key}#${c.ply}` : null });
 }
 
 function hintShapes(cur, m) {
@@ -289,6 +320,7 @@ function onClick(e) {
   if (btn.dataset.act === 'hint' && cur.phase === 'mine' && cur.hint < 2) {
     cur.hint++;
     cur.missed = true; // a hint counts as a miss
+    breakStreak();
     screen.board.shapes(hintShapes(cur, cur.entry.chapter.moves[cur.ply]));
     draw();
   } else if (btn.dataset.act === 'check' && cur.phase === 'check') {
