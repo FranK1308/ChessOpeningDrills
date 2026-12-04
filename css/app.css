@@ -378,6 +378,10 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .mv.ok { background: #233a2c; color: #7cc99a; font-weight: 600; }
 .mv.miss { background: #4a2626; color: #f2a29b; font-weight: 600; }
 .mv.turn { color: var(--accent); font-weight: 700; }
+.ln-debug { /* TEMPORARY: stray-arrow readout */
+  max-width: 640px; margin: 6px auto 0; padding: 0 16px; font: 11px/1.3 ui-monospace, monospace; color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .ln-comment { display: flex; align-items: center; gap: 10px; }
 .ln-comment .text { flex: 1; min-width: 0; }
 .ln-comment.waiting { border-color: var(--accent); cursor: pointer; } /* tap anywhere on it to go on */

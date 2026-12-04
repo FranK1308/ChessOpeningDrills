@@ -75,6 +75,12 @@ export function createBoard(el, pos, { onUserMove } = {}) {
       cg.selectSquare(null);
     },
     shapes(list) { cg.setAutoShapes(list || []); },
+    /** TEMPORARY (stray-arrow hunt): what the board is drawing right now. */
+    debugShapes() {
+      const d = cg.state.drawable;
+      const fmt = (l) => (l || []).map((s) => `${s.orig}${s.dest || ''}`).join(',') || '-';
+      return `auto ${fmt(d.autoShapes)} · user ${fmt(d.shapes)} · draw ${d.enabled ? 'ON' : 'off'}${d.current ? ' (drawing)' : ''}`;
+    },
     destroy() {
       window.removeEventListener('resize', onResize);
       cg.destroy();

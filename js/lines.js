@@ -28,6 +28,7 @@ let screen = null; // { root, board, timers, run }
 export function leaveLines() {
   if (!screen) return;
   screen.timers.forEach(clearTimeout);
+  clearInterval(screen.debugTimer);
   screen.board?.destroy();
   screen = null;
 }
@@ -65,6 +66,16 @@ export function renderLines(root, ctx) {
     </div>`;
 
   screen = { root, board: null, timers: [], run: null, entries };
+  // TEMPORARY (stray-arrow hunt): a small readout of the board's arrows, kept up to date.
+  const dbg = document.createElement('div');
+  dbg.className = 'ln-debug';
+  root.querySelector('.lines-screen').insertBefore(dbg, root.querySelector('#lnBody'));
+  screen.debugTimer = setInterval(() => {
+    if (!screen?.board) return;
+    const r = screen.run;
+    const ch = r?.entry.chapter;
+    dbg.textContent = `${screen.board.debugShapes()} · study@${r?.idx} ${ch ? studyShapes(ch, r.idx).map((s) => `${s.orig}${s.dest || ''}`).join(',') || '-' : ''} · ${ch?.name || ''}`;
+  }, 400);
   const first = nextEntry();
   screen.board = createBoard(root.querySelector('#lnBoard'), {
     fen: first.chapter.startFen, orientation: first.chapter.orientation, shapes: [],
@@ -194,6 +205,8 @@ function autoplayTo(target, done) {
     run.comment = m.color !== chapter.orientation ? m.comment : '';
     run.idx++;
     draw();
+    // My turn starts right away (I can pick a piece while the opponent's piece is still sliding).
+    if (run.idx >= target) return done();
     later(step, REPLY_DELAY);
   };
   if (run.idx >= target) done();
