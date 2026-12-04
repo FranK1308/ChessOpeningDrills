@@ -5,12 +5,13 @@
 //
 // Study → Section → Chapter: a chapter named like "------ Staunton Gambit ------" is a section
 // header. The chapters after it (until the next header) belong to that section. Header chapters
-// are never drilled; their own moves and comments are ignored for now.
+// are never drilled; their own moves and comments are ignored for now. Exception: a dash-named
+// chapter with moves and nothing after it in its section is a one-line section (see applySections).
 
 import { Chess } from '../vendor/chess.js';
 
 // Bump when the parsed shape changes, so cached studies get re-parsed on the next sync.
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 4;
 
 const BRUSHES = { G: 'green', R: 'red', Y: 'yellow', B: 'blue' };
 const SUPPORTED_VARIANTS = new Set(['', 'Standard', 'From Position']);
@@ -42,6 +43,21 @@ export function applySections(chapters) {
       c.section = current;
     }
   }
+  // A dash-named chapter with moves but no chapters after it is a one-line section:
+  // the chapter itself is that section's only line (e.g. "---- The Hedgehog ----" in a Reti study).
+  chapters.forEach((c, i) => {
+    const next = chapters[i + 1];
+    const empty = !next || next.isSectionHeader;
+    if (c.isSectionHeader && empty && c.moves.length > 0) {
+      c.isSectionHeader = false;
+      c.singleLineSection = true;
+    }
+  });
+}
+
+/** Number of named sections in a study (one-line sections included). */
+export function sectionCount(chapters) {
+  return groupBySection(chapters).filter((g) => g.name !== null).length;
 }
 
 /**

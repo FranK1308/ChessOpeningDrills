@@ -1,12 +1,12 @@
 // Preview: browse every imported study. Studies → Sections → Line viewer.
 // Routes: #/preview · #/preview/<studyId> · #/preview/<studyId>/<group index | all>
 
-import { groupBySection, drillChapters } from './pgn.js';
+import { groupBySection, drillChapters, sectionCount } from './pgn.js';
 import { createBoard } from './board.js';
 import { esc, plural, ICONS, topbar, homeButton, sideChip } from './ui.js';
 
 const studySide = (s) => s.chapters[0]?.orientation || 'white';
-const hasSections = (s) => s.chapters.some((c) => c.isSectionHeader);
+const hasSections = (s) => sectionCount(s.chapters) > 0;
 const groupName = (g) => g.name ?? 'Other lines';
 
 // --- Studies --------------------------------------------------------------------
@@ -26,7 +26,7 @@ export function renderStudies(root, studies) {
 }
 
 function studyCard(s) {
-  const sections = s.chapters.filter((c) => c.isSectionHeader).length;
+  const sections = sectionCount(s.chapters);
   const chapters = drillChapters(s.chapters).length;
   const sub = sections ? `${plural(sections, 'section')} · ${plural(chapters, 'chapter')}` : plural(chapters, 'chapter');
   const href = sections ? `#/preview/${encodeURIComponent(s.id)}` : `#/preview/${encodeURIComponent(s.id)}/all`;
@@ -130,7 +130,7 @@ export function renderLine(root, study, groupKey) {
     viewer.step = Math.min(viewer.step, last);
     const step = viewer.step;
 
-    $('lineName').textContent = chapter.name;
+    $('lineName').textContent = chapter.singleLineSection ? chapter.section : chapter.name;
     $('prevLine').disabled = viewer.line === 0;
     $('nextLine').disabled = viewer.line === lines.length - 1;
 

@@ -27,6 +27,9 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
   belong to that section. Chapters before the first header have no section. Headers are never drilled.
   A header's own moves are the starting moves that define the section; they and its comments are
   ignored for now (maybe shown in Preview later).
+  Exception: a dash-named chapter **with moves and no chapters after it** in its section (next chapter is
+  another header, or it's the last chapter) is a **one-line section**: the chapter itself is its only line.
+  This is how "King's Indian Defense" and "The Hedgehog" in the Reti study work.
 - **One side per study.** The side I play is the Orientation (white/black) that most of the study's
   chapters have on Lichess (on a tie: the first chapter's). Section headers don't count. Chapters set
   differently on Lichess are overruled, since some orientations on Lichess are set wrong.
