@@ -95,8 +95,8 @@ export function renderLine(root, study) {
     <div class="stage" id="stage">
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
     <main class="content viewer has-footer">
-      <div class="moves" id="moves"></div>
       <div class="comment" id="comment" hidden></div>
+      <div class="moves" id="moves"></div>
     </main>
     </div>
     <div class="footer"><div class="inner">
@@ -162,7 +162,11 @@ export function renderLine(root, study) {
     const lastLine = viewer.line === lines.length - 1;
     const next = $('next');
     if (!atEnd) next.innerHTML = `<span class="sr-only">Next move</span>${ICONS.next}`;
-    else if (!lastLine) next.innerHTML = `Next line ${ICONS.arrowRight}`;
+    else if (!lastLine) {
+      // Last line of its section: the next line starts a new section.
+      const endOfSection = showSections && where[viewer.line + 1].g !== where[viewer.line].g;
+      next.innerHTML = `${endOfSection ? 'Next section' : 'Next line'} ${ICONS.arrowRight}`;
+    }
     else next.innerHTML = 'Back to studies';
     next.dataset.mode = !atEnd ? 'move' : !lastLine ? 'line' : 'done';
 
