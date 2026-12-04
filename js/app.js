@@ -104,7 +104,7 @@ function route() {
 
 function onRouteChange() {
   const r = route();
-  if (!(r.name === 'preview' && r.arg2)) preview.leaveLine();
+  if (!(r.name === 'preview' && r.arg)) preview.leaveLine();
   if (r.name === 'choose') {
     state.draft = new Set(state.selected);
     state.query = '';
@@ -126,8 +126,7 @@ function renderPreview(r) {
   if (!r.arg) return preview.renderStudies(root, state.studies);
   const study = state.studies.find((s) => s.id === r.arg);
   if (!study) { location.hash = '#/preview'; return; }
-  if (!r.arg2) return preview.renderSections(root, study);
-  return preview.renderLine(root, study, r.arg2);
+  return preview.renderLine(root, study);
 }
 
 // --- Screens ---------------------------------------------------------------------

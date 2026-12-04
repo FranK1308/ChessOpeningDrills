@@ -1,13 +1,22 @@
-// Preview: browse every imported study. Studies → Sections → Line viewer.
-// Routes: #/preview · #/preview/<studyId> · #/preview/<studyId>/<group index | all>
+// Preview: browse every imported study. Studies → Line viewer (all lines of the study,
+// with the current section shown above the line).
+// Routes: #/preview · #/preview/<studyId>
 
 import { groupBySection, drillChapters, sectionCount } from './pgn.js';
 import { createBoard } from './board.js';
 import { esc, plural, ICONS, topbar, homeButton, sideChip } from './ui.js';
 
 const studySide = (s) => s.chapters[0]?.orientation || 'white';
-const hasSections = (s) => sectionCount(s.chapters) > 0;
 const groupName = (g) => g.name ?? 'Other lines';
+
+// The last line viewed per study, so reopening a study continues there (this device only).
+const LAST_LINE_KEY = 'drills.preview.lastLine';
+function lastLines() {
+  try { return JSON.parse(localStorage.getItem(LAST_LINE_KEY) || '{}'); } catch { return {}; }
+}
+function saveLastLine(studyId, chapterId) {
+  try { localStorage.setItem(LAST_LINE_KEY, JSON.stringify({ ...lastLines(), [studyId]: chapterId })); } catch { /* fine */ }
+}
 
 // --- Studies --------------------------------------------------------------------
 
@@ -29,9 +38,8 @@ function studyCard(s) {
   const sections = sectionCount(s.chapters);
   const chapters = drillChapters(s.chapters).length;
   const sub = sections ? `${plural(sections, 'section')} · ${plural(chapters, 'chapter')}` : plural(chapters, 'chapter');
-  const href = sections ? `#/preview/${encodeURIComponent(s.id)}` : `#/preview/${encodeURIComponent(s.id)}/all`;
   return `
-    <a class="card" href="${href}">
+    <a class="card" href="#/preview/${encodeURIComponent(s.id)}">
       <span class="grow">
         <span class="title">${esc(s.name)}</span>
         <span class="sub" style="display:block">${sub}</span>
@@ -41,60 +49,28 @@ function studyCard(s) {
     </a>`;
 }
 
-// --- Sections -------------------------------------------------------------------
-
-export function renderSections(root, study) {
-  const groups = groupBySection(study.chapters);
-  const total = drillChapters(study.chapters).length;
-  const base = `#/preview/${encodeURIComponent(study.id)}`;
-  root.innerHTML = `
-    ${topbar({ title: esc(study.name), back: '#/preview', right: homeButton() })}
-    <main class="content">
-      <div class="list">
-        <a class="card" href="${base}/all" style="margin-bottom:8px">
-          <span class="mode-icon">${ICONS.layers}</span>
-          <span class="grow">
-            <span class="title">All sections</span>
-            <span class="sub" style="display:block">${plural(total, 'line')}</span>
-          </span>
-          <span class="chev">${ICONS.chevron}</span>
-        </a>
-        ${groups.map((g, i) => g.chapters.length ? `
-          <a class="card" href="${base}/${i}">
-            <span class="grow">
-              <span class="title">${esc(groupName(g))}</span>
-              <span class="sub" style="display:block">${plural(g.chapters.length, 'line')}</span>
-            </span>
-            <span class="chev">${ICONS.chevron}</span>
-          </a>` : `
-          <div class="card" aria-disabled="true" style="opacity:.55">
-            <span class="grow">
-              <span class="title">${esc(groupName(g))}</span>
-              <span class="sub" style="display:block">No lines yet</span>
-            </span>
-          </div>`).join('')}
-      </div>
-    </main>`;
-}
-
 // --- Line viewer ------------------------------------------------------------------
 
 let viewer = null; // { key, line, step, board }
 
-export function renderLine(root, study, groupKey) {
-  const groups = groupBySection(study.chapters);
-  const isAll = groupKey === 'all';
-  const group = isAll ? null : groups[Number(groupKey)];
-  if (!isAll && !group) { location.hash = `#/preview/${encodeURIComponent(study.id)}`; return; }
+export function renderLine(root, study) {
+  // Every line of the study, in order, grouped by section (empty sections left out).
+  const groups = groupBySection(study.chapters).filter((g) => g.chapters.length);
+  const lines = groups.flatMap((g) => g.chapters);
+  // For each line: its section and its place within that section.
+  const where = groups.flatMap((g, gi) => g.chapters.map((_, i) => ({ g: gi, i, n: g.chapters.length })));
+  const showSections = groups.some((g) => g.name !== null);
+  const title = study.name;
+  const back = '#/preview';
+  const key = study.id;
 
-  const lines = isAll ? drillChapters(study.chapters) : group.chapters;
-  const title = isAll ? 'All lines' : groupName(group);
-  const back = hasSections(study) ? `#/preview/${encodeURIComponent(study.id)}` : '#/preview';
-  const key = `${study.id}/${groupKey}`;
-
-  // Keep the position when the screen is redrawn (e.g. after a sync), reset it for a new section.
+  // Keep the position when the screen is redrawn (e.g. after a sync); otherwise continue
+  // from the line viewed last time in this study.
   if (viewer?.board) viewer.board.destroy();
-  if (!viewer || viewer.key !== key) viewer = { key, line: 0, step: 0 };
+  if (!viewer || viewer.key !== key) {
+    const lastId = lastLines()[study.id];
+    viewer = { key, line: Math.max(0, lines.findIndex((c) => c.id === lastId)), step: 0 };
+  }
   viewer.line = Math.min(viewer.line, Math.max(0, lines.length - 1));
 
   if (!lines.length) {
@@ -108,13 +84,13 @@ export function renderLine(root, study, groupKey) {
     ${topbar({ title: esc(title), back, right: homeButton() })}
     <div class="line-switch">
       <button class="line-name" id="lineSwipe" aria-haspopup="listbox" aria-expanded="false">
+        ${showSections ? '<span class="section"><span class="section-name" id="lineSection"></span><span class="section-count" id="sectionCount"></span></span>' : ''}
         <span class="row">
-          <span class="name-wrap"><span class="name" id="lineName"></span>${ICONS.caret}</span>
-          <span class="count" id="lineCount"></span>
+          <span class="name-wrap"><span class="name" id="lineName"></span></span>
         </span>
         <span class="progress" id="lineProgress"></span>
       </button>
-      <div class="line-menu" id="lineMenu" role="listbox" hidden>${lineMenu(isAll ? groups : null, lines)}</div>
+      <div class="line-menu" id="lineMenu" role="listbox" hidden>${lineMenu(showSections ? groups : null, lines)}</div>
     </div>
     <div class="stage" id="stage">
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
@@ -132,22 +108,28 @@ export function renderLine(root, study, groupKey) {
   viewer.board = createBoard($('board'), position(lines[viewer.line], viewer.step));
 
   // The line header stays put (it never slides); its progress bar moves smoothly.
+  // Section line (small) + line name (big); count and progress are within the current section.
   const drawHeader = () => {
+    const w = where[viewer.line];
+    if (showSections) {
+      $('lineSection').textContent = groupName(groups[w.g]);
+      $('sectionCount').textContent = `${w.g + 1} / ${groups.length}`;
+    }
     $('lineName').textContent = lineLabel(lines[viewer.line]);
-    $('lineCount').textContent = `${viewer.line + 1} / ${lines.length}`;
-    // Up to 12 lines: one segment per line. More: one bar that fills up (no hairline segments).
+    // Up to 12 lines in the section: one segment per line. More: one bar that fills up.
     // Updated in place (not rebuilt) so the CSS transitions can animate the change.
     const p = $('lineProgress');
-    const many = lines.length > 12;
+    const many = w.n > 12;
     p.classList.toggle('bar', many);
     if (many) {
       if (!p.querySelector('.fill')) p.innerHTML = '<span class="fill"></span>';
-      p.firstChild.style.width = `${((viewer.line + 1) / lines.length) * 100}%`;
+      p.firstChild.style.width = `${((w.i + 1) / w.n) * 100}%`;
     } else {
-      if (p.children.length !== lines.length) p.innerHTML = lines.map(() => '<span class="seg"></span>').join('');
-      [...p.children].forEach((s, i) => { s.className = `seg${i === viewer.line ? ' on' : i < viewer.line ? ' done' : ''}`; });
+      if (p.querySelector('.fill') || p.children.length !== w.n) p.innerHTML = Array.from({ length: w.n }, () => '<span class="seg"></span>').join('');
+      [...p.children].forEach((s, i) => { s.className = `seg${i === w.i ? ' on' : i < w.i ? ' done' : ''}`; });
     }
-    root.querySelectorAll('#lineMenu [data-line]').forEach((b) => {
+    saveLastLine(study.id, lines[viewer.line].id);
+    root.querySelectorAll('#lineMenu .lm-item').forEach((b) => {
       const on = Number(b.dataset.line) === viewer.line;
       b.classList.toggle('current', on);
       b.setAttribute('aria-selected', on);
@@ -181,7 +163,7 @@ export function renderLine(root, study, groupKey) {
     const next = $('next');
     if (!atEnd) next.innerHTML = `<span class="sr-only">Next move</span>${ICONS.next}`;
     else if (!lastLine) next.innerHTML = `Next line ${ICONS.arrowRight}`;
-    else next.innerHTML = 'Back to sections';
+    else next.innerHTML = 'Back to studies';
     next.dataset.mode = !atEnd ? 'move' : !lastLine ? 'line' : 'done';
 
     viewer.board.set(position(chapter, step), { instant });
@@ -269,10 +251,25 @@ export function renderLine(root, study, groupKey) {
     if (held) { held = false; return; }
     if (viewer.step > 0) { viewer.step--; draw(); }
   };
+  // Tapping fast through the moves shouldn't spill into the next line: after reaching the end
+  // with a tap on ▶, "Next line" ignores taps for 0.7 s (slightly dimmed meanwhile).
+  let lockUntil = 0;
   $('next').onclick = (e) => {
     if (held) { held = false; return; } // the tap that ended a long press does nothing more
-    const mode = e.currentTarget.dataset.mode;
-    if (mode === 'move') { viewer.step++; draw(); } else if (mode === 'line') goLine(1); else location.hash = back;
+    const btn = e.currentTarget;
+    const mode = btn.dataset.mode;
+    if (mode === 'move') {
+      viewer.step++;
+      draw();
+      if (btn.dataset.mode !== 'move') {
+        lockUntil = Date.now() + 700;
+        btn.classList.add('cooldown');
+        setTimeout(() => btn.classList.remove('cooldown'), 700);
+      }
+      return;
+    }
+    if (Date.now() < lockUntil) return;
+    if (mode === 'line') goLine(1); else location.hash = back;
   };
 
   // Hold ▶ = jump to the end of the line, hold ◀ = back to the start.
@@ -316,14 +313,15 @@ function lineLabel(chapter) {
 }
 
 /**
- * The list behind the line name. With `groups` (All sections) the lines are split under
- * bold section titles; otherwise it's just the section's lines. data-line = index in `lines`.
+ * The list behind the line name. With `groups` the lines are split under bold section titles
+ * (tapping a title jumps to that section's first line); otherwise a plain list.
+ * data-line = index in `lines`.
  */
 function lineMenu(groups, lines) {
   const item = (c) => `<button class="lm-item" role="option" data-line="${lines.indexOf(c)}">${esc(lineLabel(c))}</button>`;
   if (!groups) return lines.map(item).join('');
-  return groups.filter((g) => g.chapters.length).map((g) => `
-    <div class="lm-title">${esc(groupName(g))}</div>
+  return groups.map((g) => `
+    <button class="lm-title" data-line="${lines.indexOf(g.chapters[0])}" data-title="1">${esc(groupName(g))}</button>
     ${g.chapters.map(item).join('')}`).join('');
 }
 

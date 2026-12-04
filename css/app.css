@@ -273,6 +273,14 @@ button.card:active, a.card:active { transform: scale(0.99); }
   padding: 4px 0 2px; border: 0; background: transparent; color: var(--text); text-align: left;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer;
 }
+/* Section (big, bold) above the line name (smaller), when the study has sections. */
+.line-name .section { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-bottom: -3px; }
+.line-name .section-name {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 700; font-size: 19px; letter-spacing: -0.01em; color: var(--text);
+}
+.line-name .section-count { flex: none; color: var(--muted); opacity: 0.75; font-size: 13px; font-weight: 500; }
+.line-name .section ~ .row .name { font-weight: 500; font-size: 15px; color: var(--muted); }
 .line-name .row { display: flex; align-items: baseline; gap: 10px; width: 100%; }
 .line-name .name-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .line-name .name {
@@ -304,7 +312,10 @@ button.card:active, a.card:active { transform: scale(0.99); }
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
 }
-.lm-title { padding: 10px 10px 4px; font-weight: 700; font-size: 14px; }
+.lm-title {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent; cursor: pointer;
+  padding: 10px 10px 4px; font-weight: 700; font-size: 14px; color: var(--text);
+}
 .lm-title:first-child { padding-top: 4px; }
 .lm-item {
   display: block; width: 100%; text-align: left; border: 0; background: transparent;
@@ -332,6 +343,7 @@ button.card:active, a.card:active { transform: scale(0.99); }
 }
 .footer .btn svg { width: 24px; height: 24px; }
 .footer .btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.btn.cooldown { opacity: 0.6; transition: opacity 0.2s; }
 
 /* --- Board: the user's Lichess colors (light #dee3e6, dark #8ca2ad) -------- */
 cg-board {
