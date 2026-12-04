@@ -395,7 +395,7 @@ textarea.field { font-size: 15px; line-height: 1.4; }
 /* Study → Section → Line tree with tri-state ticks. */
 .tree { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 4px; }
 @media (prefers-color-scheme: dark) { .tree { background: #212427; } }
-.tree-row { display: flex; align-items: center; gap: 2px; min-height: 48px; }
+.tree-row { display: flex; align-items: center; gap: 2px; min-height: 60px; }
 .tree-row.divided { border-top: 1px solid var(--line); }
 .tree-row.level1 { padding-left: 22px; }
 .tree-row.level2 { padding-left: 44px; }
@@ -409,8 +409,8 @@ textarea.field { font-size: 15px; line-height: 1.4; }
 .tick svg { grid-area: 1 / 1; width: 15px; height: 15px; position: relative; }
 .tick.some svg { color: var(--text); }
 .tree-open {
-  flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px;
-  padding: 0 10px 0 2px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer;
+  flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px 8px 2px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer;
 }
 .tree-open .grow { flex: 1; min-width: 0; }
 .tree-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
