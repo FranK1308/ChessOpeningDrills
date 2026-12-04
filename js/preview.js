@@ -108,7 +108,7 @@ export function renderLine(root, study, groupKey) {
     ${topbar({ title: esc(title), back, right: homeButton() })}
     <div class="line-switch">
       <button class="icon-btn" id="prevLine" aria-label="Previous line">${ICONS.back}</button>
-      <div class="line-name" id="lineName"></div>
+      <div class="line-name" id="lineSwipe"><span class="name" id="lineName"></span><span class="count" id="lineCount"></span></div>
       <button class="icon-btn" id="nextLine" aria-label="Next line">${ICONS.chevron}</button>
     </div>
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
@@ -131,6 +131,7 @@ export function renderLine(root, study, groupKey) {
     const step = viewer.step;
 
     $('lineName').textContent = chapter.singleLineSection ? chapter.section : chapter.name;
+    $('lineCount').textContent = `${viewer.line + 1}/${lines.length}`;
     $('prevLine').disabled = viewer.line === 0;
     $('nextLine').disabled = viewer.line === lines.length - 1;
 
@@ -171,6 +172,18 @@ export function renderLine(root, study, groupKey) {
 
   $('prevLine').onclick = () => goLine(-1);
   $('nextLine').onclick = () => goLine(1);
+
+  // Swipe the line name: left = next line, right = previous line.
+  let swipeX = null;
+  const swipe = $('lineSwipe');
+  swipe.addEventListener('pointerdown', (e) => { swipeX = e.clientX; });
+  swipe.addEventListener('pointerup', (e) => {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 40) goLine(dx < 0 ? 1 : -1);
+  });
+  swipe.addEventListener('pointercancel', () => { swipeX = null; });
   $('prev').onclick = () => { if (viewer.step > 0) { viewer.step--; draw(); } };
   $('next').onclick = (e) => {
     const mode = e.currentTarget.dataset.mode;

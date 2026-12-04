@@ -271,8 +271,11 @@ button.card:active, a.card:active { transform: scale(0.99); }
   flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
-  font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 600; font-size: 15px; gap: 8px;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none;
 }
+.line-name .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line-name .count { flex: none; color: var(--muted); opacity: 0.75; font-weight: 500; font-size: 13px; }
 .board-wrap {
   width: min(100%, 560px, max(280px, calc(100dvh - 300px)));
   margin: 0 auto;
