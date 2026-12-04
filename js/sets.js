@@ -60,9 +60,34 @@ export function refName(ref, studies, mySets) {
   return ref;
 }
 
-/** "All White + Dutch quickies", and the size of the pool. */
+/**
+ * "All White + Dutch quickies", and the size of the pool.
+ * My sets with "Core" in the name are grouped: when every Core set of one side is picked (and
+ * there are several), they show as "White Core" / "Black Core"; every Core set picked → "All Cores".
+ */
 export function summary(refs, studies, mySets) {
-  return { label: refs.map((r) => refName(r, studies, mySets)).join(' + ') || 'Nothing picked', count: pool(refs, studies, mySets).size };
+  const lines = allLines(studies);
+  const cores = mySets.filter((s) => /\bcore\b/i.test(s.name)).map((s) => {
+    const sides = new Set(linesOf(`mine:${s.id}`, lines, mySets).map((l) => l.side));
+    return { ref: `mine:${s.id}`, side: sides.size === 1 ? [...sides][0] : null };
+  });
+  const picked = new Set(refs);
+  const groups = [];
+  const group = (label, list) => {
+    if (list.length > 1 && list.every((c) => picked.has(c.ref))) groups.push({ label, refs: new Set(list.map((c) => c.ref)) });
+  };
+  group('All Cores', cores);
+  if (!groups.length) {
+    group('White Core', cores.filter((c) => c.side === 'white'));
+    group('Black Core', cores.filter((c) => c.side === 'black'));
+  }
+  const names = [];
+  for (const r of refs) {
+    const g = groups.find((x) => x.refs.has(r));
+    if (!g) names.push(refName(r, studies, mySets));
+    else if (!names.includes(g.label)) names.push(g.label);
+  }
+  return { label: names.join(' + ') || 'Nothing picked', count: pool(refs, studies, mySets).size };
 }
 
 /** Drop refs that point at things that no longer exist. */
@@ -96,19 +121,18 @@ export function renderSets(root, ctx) {
 
   const row = (ref, name, desc, editHref) => {
     const on = pickDraft.has(ref);
-    // My sets: the tick box toggles, the rest of the bubble opens the set for editing.
+    // My sets: most of the bubble ticks the set, the arrow on the right opens it for editing.
     if (editHref) return `
       <div class="card set-mine${on ? ' on' : ''}">
-        <button class="set-toggle" role="checkbox" aria-checked="${on}" aria-label="Practice ${esc(name)}" data-ref="${esc(ref)}">
+        <button class="set-toggle" role="checkbox" aria-checked="${on}" data-ref="${esc(ref)}">
           <span class="check">${ICONS.check}</span>
-        </button>
-        <a href="${editHref}">
           <span class="grow">
             <span class="title">${esc(name)}</span>
             ${desc ? `<span class="sub" style="display:block">${esc(desc)}</span>` : ''}
           </span>
           <span class="count">${plural(count(ref), 'line')}</span>
-        </a>
+        </button>
+        <a class="set-edit" href="${editHref}" aria-label="Edit ${esc(name)}">${ICONS.chevron}</a>
       </div>`;
     return `
       <div class="set-row">
