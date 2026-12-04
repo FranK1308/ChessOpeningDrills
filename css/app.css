@@ -312,11 +312,14 @@ button.card:active, a.card:active { transform: scale(0.99); }
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
 }
+/* Section titles in the list: green, bigger, with a divider above each new section. */
 .lm-title {
   display: block; width: 100%; text-align: left; border: 0; background: transparent; cursor: pointer;
-  padding: 10px 10px 4px; font-weight: 700; font-size: 14px; color: var(--text);
+  margin-top: 6px; padding: 12px 10px 6px; border-top: 1px solid var(--line);
+  font-weight: 700; font-size: 16px; color: var(--accent);
 }
-.lm-title:first-child { padding-top: 4px; }
+.lm-title:first-child { margin-top: 0; border-top: 0; }
+.lm-title:first-child { padding-top: 6px; }
 .lm-item {
   display: block; width: 100%; text-align: left; border: 0; background: transparent;
   padding: 10px 10px; border-radius: 10px; font-size: 15px; color: var(--text); cursor: pointer;
