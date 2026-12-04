@@ -17,6 +17,7 @@ import * as db from './db.js';
 import { groupBySection } from './pgn.js';
 import { practiceLines, posAt, studyShapes, destsFor, moveLabel } from './lines.js';
 import { playMoveSound } from './sound.js';
+import { canReview, stepRow, viewComment } from './review.js';
 import { esc, ICONS, topbar, homeButton } from './ui.js';
 
 const MODES = {
@@ -25,7 +26,6 @@ const MODES = {
 };
 const LEAD_DELAY = 450; // ms between lead-up moves
 const REPLY_DELAY = 420; // ms before the opponent replies (Streaks)
-const NEXT_DELAY = 700; // ms after the last right move (without a comment) before the next drill
 const BOUNCE_DELAY = 380;
 
 let screen = null; // { cfg, root, board, timers, picks, cur, last }
@@ -220,8 +220,10 @@ function start(p) {
   const missedBefore = loadSaved(cfg).missedAt === `${p.entry.key}#${p.ply}`;
   const cur = {
     ...p, from, idx: from, asks: asksFrom(chapter, p.ply, cfg), ai: 0,
-    phase: 'lead', hint: 0, missed: new Set(), missedBefore, comment: '',
+    phase: 'lead', hint: 0, missed: new Set(), missedBefore, comment: '', view: null,
+    free: false, // playing on after the drill ("Continue")
   };
+  cur.need = cur.asks.length; // the moves that count (more can follow after "Continue")
   screen.cur = cur;
   save(cfg, { key: p.entry.key, ply: p.ply, ...(missedBefore ? {} : { missedAt: null }) });
   screen.root.querySelector('#psStudy').textContent = study.name;
@@ -233,13 +235,13 @@ function start(p) {
   playTo(cur.asks[0], LEAD_DELAY, 300);
 }
 
-/** Play moves by themselves until ply `target` is next, then it's my move. */
-function playTo(target, delay, firstDelay = delay) {
+/** Play moves by themselves until ply `target` is next, then it's my move (or `then`). */
+function playTo(target, delay, firstDelay = delay, then = myTurn) {
   const cur = screen.cur;
   const { chapter } = cur.entry;
   const step = () => {
     if (cur !== screen?.cur) return;
-    if (cur.idx >= target) return myTurn();
+    if (cur.idx >= target) return then();
     const m = chapter.moves[cur.idx];
     screen.board.set(posAt(chapter, cur.idx + 1));
     // The opponent's comment stays up until I play the right move.
@@ -247,7 +249,7 @@ function playTo(target, delay, firstDelay = delay) {
     cur.idx++;
     draw();
     // My turn starts right away (I can pick a piece while the last move is still sliding).
-    if (cur.idx >= target) return myTurn();
+    if (cur.idx >= target) return then();
     later(step, delay);
   };
   cur.phase = 'lead';
@@ -267,21 +269,22 @@ const target = (cur) => cur.entry.chapter.moves[cur.asks[cur.ai]];
 
 function onUserMove(from, to, captured) {
   const cur = screen?.cur;
-  if (!cur || cur.phase !== 'mine') return;
+  if (!cur || cur.phase !== 'mine' || cur.view !== null) return;
   const { chapter } = cur.entry;
   const ply = cur.asks[cur.ai];
   const m = chapter.moves[ply];
   screen.board.lock();
 
   if (from === m.from && to === m.to) {
-    db.addAttempt(m.fenBefore, m.uci, !cur.missed.has(ply)).catch(() => {});
+    const counted = cur.ai < cur.need; // moves played after "Continue" don't count
+    if (counted) db.addAttempt(m.fenBefore, m.uci, !cur.missed.has(ply)).catch(() => {});
     screen.board.set(posAt(chapter, ply + 1)); // plays the sound
     cur.idx = ply + 1;
     cur.ai++;
-    cur.comment = '';
-    if (m.comment) {
+    cur.comment = m.comment || '';
+    // The drill's last move: its comment just stays up with the Continue / Next drill buttons.
+    if (m.comment && !(counted && cur.ai === cur.need)) {
       cur.phase = 'check';
-      cur.comment = m.comment;
       return draw();
     }
     draw();
@@ -310,18 +313,39 @@ function onUserMove(from, to, captured) {
 function goOn() {
   const cur = screen.cur;
   if (cur.ai < cur.asks.length) return playTo(cur.asks[cur.ai], REPLY_DELAY);
-  // Done: the streak grows only if every move was right first try.
-  const { cfg } = screen;
-  const clean = !cur.missed.size && !cur.missedBefore;
-  setStreak(cfg, clean ? streakOf(cfg) + 1 : 0);
-  cur.phase = 'done';
-  draw();
-  later(next, NEXT_DELAY);
+  if (!cur.free) {
+    // Done: the streak grows only if every move was right first try. Then I choose:
+    // Continue (play the rest of the line) or Next drill.
+    const { cfg } = screen;
+    const clean = !cur.missed.size && !cur.missedBefore;
+    setStreak(cfg, clean ? streakOf(cfg) + 1 : 0);
+    cur.phase = 'done';
+    return draw();
+  }
+  // Playing on after Continue: the opponent's last moves, then the line is over.
+  const { chapter } = cur.entry;
+  playTo(chapter.moves.length, REPLY_DELAY, REPLY_DELAY, () => {
+    cur.phase = 'end';
+    draw();
+  });
+}
+
+/** "Continue" after a drill: play the rest of the line (my moves still asked, not counted). */
+function playOn() {
+  const cur = screen.cur;
+  const { chapter } = cur.entry;
+  cur.free = true;
+  cur.comment = '';
+  for (let i = cur.idx; i < chapter.moves.length; i++) {
+    if (chapter.moves[i].color === chapter.orientation) cur.asks.push(i);
+  }
+  goOn();
 }
 
 /** A miss or a hint ends the streak right away (so leaving and coming back can't dodge it). */
 function miss(cur, ply) {
   cur.missed.add(ply);
+  if (cur.ai >= cur.need) return; // after Continue: doesn't count
   setStreak(screen.cfg, 0, { missedAt: drillKey(cur) });
 }
 
@@ -354,22 +378,28 @@ function draw() {
   s.lastChild.textContent = String(n);
   s.classList.toggle('on', n > 0);
 
-  // Moves since the lead-up start: asked ones green / red, the rest bold; "…" when it's my move.
+  // All moves from the start of the line: the earlier ones quiet, the lead-up bold, asked ones
+  // green / red; "…" when it's my move. Tapping one (while it's my move) shows that position again.
+  const viewing = cur.view !== null;
+  const tappable = canReview(cur.phase);
   const asked = new Set(cur.asks);
   const moves = [];
-  for (let i = cur.from; i < cur.idx; i++) {
-    let cls = 'mv opp';
+  for (let i = 0; i < cur.idx; i++) {
+    let cls = i < cur.from ? 'mv pre' : 'mv opp';
     if (asked.has(i)) cls = cur.missed.has(i) ? 'mv miss' : 'mv ok';
-    else if (i === cur.idx - 1 && cur.phase !== 'done' && cur.phase !== 'check') cls += ' now';
-    moves.push(`<span class="${cls}">${esc(moveLabel(chapter, i, i === cur.from))}</span>`);
+    else if (i === cur.idx - 1 && cur.phase !== 'done' && cur.phase !== 'check' && !viewing) cls += ' now';
+    if (viewing && i === cur.view - 1) cls += ' viewing';
+    if (tappable) cls += ' tap';
+    moves.push(`<span class="${cls}"${tappable ? ` data-act="view" data-ply="${i}"` : ''}>${esc(moveLabel(chapter, i))}</span>`);
   }
-  if (cur.phase === 'mine' || cur.phase === 'bounce') moves.push('<span class="mv turn">…</span>');
-  if (cfg.ask > 1) moves.push(`<span class="ps-count">${Math.min(cur.ai + (cur.phase === 'mine' || cur.phase === 'bounce' ? 1 : 0), cur.asks.length)} / ${cur.asks.length}</span>`);
+  if ((cur.phase === 'mine' || cur.phase === 'bounce') && !viewing) moves.push('<span class="mv turn">…</span>');
+  if (cfg.ask > 1) moves.push(`<span class="ps-count">${Math.min(cur.ai + (cur.phase === 'mine' || cur.phase === 'bounce' ? 1 : 0), cur.need)} / ${cur.need}</span>`);
 
-  const waiting = cur.phase === 'check';
-  const comment = cur.comment
+  const waiting = cur.phase === 'check' && !viewing;
+  const text = viewing ? viewComment(chapter, cur.view) : cur.comment;
+  const comment = text
     ? `<div class="comment ln-comment${waiting ? ' waiting' : ''}"${waiting ? ' data-act="check"' : ''}>
-        <span class="text">${esc(cur.comment)}</span>
+        <span class="text">${esc(text)}</span>
         ${waiting ? `<button class="ln-check" data-act="check" aria-label="Got it, continue"><span>${ICONS.check}</span></button>` : ''}
       </div>`
     : '';
@@ -377,13 +407,54 @@ function draw() {
 
   const canHint = cur.phase === 'mine' && cur.hint < 2;
   const label = cur.hint === 0 ? 'Hint' : cur.hint === 1 ? 'Show the move' : 'Hint shown';
-  $('psFooter').innerHTML = `<button class="btn block ln-hint" data-act="hint" ${canHint ? '' : 'disabled'}>${ICONS.bulb}${label}</button>`;
+  $('psFooter').innerHTML = stepRow({
+    viewing,
+    canBack: tappable && (viewing ? cur.view > 0 : cur.idx > 0),
+    canFwd: tappable && viewing,
+    // Drill done: Continue (play the rest of the line) / Next drill. Line over: Next drill.
+    main: cur.phase === 'done'
+      ? `<button class="btn grow" data-act="more">Continue</button><button class="btn primary grow" data-act="nextdrill">Next drill</button>`
+      : cur.phase === 'end'
+        ? `<button class="btn primary grow" data-act="nextdrill">Next drill ${ICONS.arrowRight}</button>`
+        : `<button class="btn grow ln-hint" data-act="hint" ${canHint ? '' : 'disabled'}>${ICONS.bulb}${label}</button>`,
+  });
+}
+
+/** Look at the position after `v` moves (with its comment and arrows); the live one ends it. */
+function setView(v) {
+  const cur = screen.cur;
+  if (!canReview(cur.phase)) return;
+  const n = Math.max(0, Math.min(v, cur.idx));
+  if (n >= cur.idx) return goLive();
+  cur.view = n;
+  screen.board.lock();
+  screen.board.set(posAt(cur.entry.chapter, n));
+  draw();
+}
+
+/** Back to the live position, where the drill goes on. */
+function goLive() {
+  const cur = screen.cur;
+  if (cur.view === null) return;
+  const { chapter } = cur.entry;
+  cur.view = null;
+  screen.board.set(posAt(chapter, cur.idx), { silent: true });
+  if (cur.phase === 'mine') {
+    screen.board.shapes(hintShapes(cur));
+    screen.board.allow(chapter.orientation, destsFor(chapter.moves[cur.idx].fenBefore));
+  }
+  draw();
 }
 
 function onClick(e) {
   const btn = e.target.closest('[data-act]');
   if (!btn || btn.disabled || !screen) return;
   const cur = screen.cur;
+  const act = btn.dataset.act;
+  if (act === 'view') return setView(Number(btn.dataset.ply) + 1);
+  if (act === 'prev') return setView((cur.view ?? cur.idx) - 1);
+  if (act === 'fwd') return setView((cur.view ?? cur.idx) + 1);
+  if (act === 'live') return goLive();
   if (btn.dataset.act === 'hint' && cur.phase === 'mine' && cur.hint < 2) {
     cur.hint++;
     miss(cur, cur.asks[cur.ai]); // a hint counts as a miss
@@ -393,5 +464,9 @@ function onClick(e) {
     cur.comment = '';
     draw();
     goOn();
+  } else if (act === 'more' && cur.phase === 'done') {
+    playOn();
+  } else if (act === 'nextdrill' && (cur.phase === 'done' || cur.phase === 'end')) {
+    next();
   }
 }

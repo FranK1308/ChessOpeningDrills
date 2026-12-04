@@ -77,8 +77,11 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
    Same rules as mode 2 for wrong moves, hints and comments.
    - **Lead-up:** the last 2 moves (my previous move + the opponent's reply) play quickly, then it's my move.
      The move list shows just those moves.
-   - **After the right move:** if it has a comment, it waits for the ✓ (or a tap on the comment); otherwise
-     the next position starts by itself after a short pause.
+   - **After the drill's last right move:** its comment (if any) just stays up and the buttons become
+     **Continue** (play the rest of the line: my moves still asked, nothing counts towards the streak or the
+     record) and **Next drill**. When the line runs out after Continue, only Next drill is left.
+   - **Looking back:** tap any played move, or ‹ ›, to see that position with its comment and arrows again
+     (all moves from move 1 are listed); Continue returns to the live position. Same in Lines.
    - **Session:** endless, with a **streak** counter (positions right first try in a row; a miss or hint resets it).
    - **Picking:** purely random from the practice-set pool for now (misses don't come back sooner).
    - **Skip the shared start:** in each section, the moves all its lines have in common (until they first

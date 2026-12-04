@@ -19,6 +19,7 @@ const APP_FILES = [
   './js/sound.js',
   './js/lines.js',
   './js/positions.js',
+  './js/review.js',
   './sounds/Move.wav',
   './sounds/Capture.wav',
   './sounds/Check.wav',

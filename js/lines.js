@@ -15,6 +15,7 @@ import * as db from './db.js';
 import { groupBySection } from './pgn.js';
 import { pool } from './sets.js';
 import { playMoveSound } from './sound.js';
+import { canReview, stepRow, viewComment } from './review.js';
 import { esc, ICONS, topbar, homeButton } from './ui.js';
 
 const LEAD_UP = 4; // "Redo misses": how many moves are replayed before each missed position
@@ -140,6 +141,7 @@ function startRun(entry, mode, targets) {
     missed: new Set(),
     hint: 0,
     phase: 'auto', // auto | mine | bounce | check | summary
+    view: null, // looking back at the position after this many moves (null = live)
     comment: mode === 'line' ? chapter.intro.text : '',
     onCheck: null,
   };
@@ -237,7 +239,7 @@ export function destsFor(fen) {
 
 function onUserMove(from, to, captured) {
   const run = screen?.run;
-  if (!run || run.phase !== 'mine') return;
+  if (!run || run.phase !== 'mine' || run.view !== null) return;
   const { chapter } = run.entry;
   const m = chapter.moves[run.idx];
   screen.board.lock();
@@ -346,29 +348,69 @@ function draw() {
   }
 
   // The moves so far: mine green (first try) or red (missed); the opponent's bold.
+  // Tapping one (while it's my move) shows that position again.
+  const viewing = run.view !== null;
+  const tappable = canReview(run.phase);
   const asked = new Set(run.targets);
   const moves = chapter.moves.slice(0, run.idx).map((m, i) => {
     const mine = m.color === chapter.orientation;
     let cls = 'mv opp';
     if (mine) cls = asked.has(i) && (run.mode === 'line' || i < run.idx) ? (run.missed.has(i) ? 'mv miss' : 'mv ok') : 'mv mine';
-    if (!mine && i === run.idx - 1) cls += ' now';
-    return `<span class="${cls}">${esc(moveLabel(chapter, i))}</span>`;
+    if (!mine && i === run.idx - 1 && !viewing) cls += ' now';
+    if (viewing && i === run.view - 1) cls += ' viewing';
+    if (tappable) cls += ' tap';
+    return `<span class="${cls}"${tappable ? ` data-act="view" data-ply="${i}"` : ''}>${esc(moveLabel(chapter, i))}</span>`;
   });
-  if (run.phase === 'mine' || run.phase === 'bounce') moves.push('<span class="mv turn">…</span>');
-  const comment = run.comment
-    ? `<div class="comment ln-comment${run.phase === 'check' ? ' waiting' : ''}"${run.phase === 'check' ? ' data-act="check"' : ''}>
-        <span class="text">${esc(run.comment)}</span>
-        ${run.phase === 'check' ? `<button class="ln-check" data-act="check" aria-label="Got it, continue"><span>${ICONS.check}</span></button>` : ''}
+  if ((run.phase === 'mine' || run.phase === 'bounce') && !viewing) moves.push('<span class="mv turn">…</span>');
+  const waiting = run.phase === 'check' && !viewing;
+  const text = viewing ? viewComment(chapter, run.view) : run.comment;
+  const comment = text
+    ? `<div class="comment ln-comment${waiting ? ' waiting' : ''}"${waiting ? ' data-act="check"' : ''}>
+        <span class="text">${esc(text)}</span>
+        ${waiting ? `<button class="ln-check" data-act="check" aria-label="Got it, continue"><span>${ICONS.check}</span></button>` : ''}
       </div>`
     : '';
   body.innerHTML = `${comment}<div class="moves">${moves.join('')}</div>`;
 
-  if (run.phase === 'mine' || run.phase === 'bounce') {
+  if (run.phase === 'mine' || run.phase === 'bounce' || run.phase === 'check') {
     const label = run.hint === 0 ? 'Hint' : run.hint === 1 ? 'Show the move' : 'Hint shown';
-    footer.innerHTML = `<button class="btn block ln-hint" data-act="hint" ${run.phase === 'bounce' || run.hint >= 2 ? 'disabled' : ''}>${ICONS.bulb}${label}</button>`;
+    const hintOff = run.phase !== 'mine' || run.hint >= 2;
+    footer.innerHTML = stepRow({
+      viewing,
+      canBack: tappable && (viewing ? run.view > 0 : run.idx > 0),
+      canFwd: tappable && viewing,
+      main: `<button class="btn grow ln-hint" data-act="hint" ${hintOff ? 'disabled' : ''}>${ICONS.bulb}${label}</button>`,
+    });
   } else {
     footer.innerHTML = '';
   }
+}
+
+/** Look at the position after `v` moves (with its comment and arrows); the live one ends it. */
+function setView(v) {
+  const run = screen.run;
+  if (!canReview(run.phase)) return;
+  const n = Math.max(0, Math.min(v, run.idx));
+  if (n >= run.idx) return goLive();
+  run.view = n;
+  screen.board.lock();
+  screen.board.set(posAt(run.entry.chapter, n));
+  draw();
+}
+
+/** Back to the live position, where the drill goes on. */
+function goLive() {
+  const run = screen.run;
+  if (run.view === null) return;
+  const { chapter } = run.entry;
+  run.view = null;
+  screen.board.set(posAt(chapter, run.idx), { silent: true });
+  if (run.phase === 'mine') {
+    const m = chapter.moves[run.idx];
+    screen.board.shapes(hintShapes(run, m));
+    screen.board.allow(chapter.orientation, destsFor(m.fenBefore));
+  }
+  draw();
 }
 
 /** "1.d4", "f5", or "1...f5" when a line starts with Black's move (`full`: always with a number). */
@@ -384,6 +426,10 @@ function onClick(e) {
   if (!btn || btn.disabled || !screen) return;
   const run = screen.run;
   const act = btn.dataset.act;
+  if (act === 'view') return setView(Number(btn.dataset.ply) + 1);
+  if (act === 'prev') return setView((run.view ?? run.idx) - 1);
+  if (act === 'fwd') return setView((run.view ?? run.idx) + 1);
+  if (act === 'live') return goLive();
   if (act === 'hint') useHint();
   else if (act === 'check' && run.phase === 'check') {
     const then = run.onCheck;
