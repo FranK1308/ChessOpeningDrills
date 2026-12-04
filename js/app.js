@@ -1,13 +1,11 @@
 // Drills: app shell, screens and navigation.
-// Screens (hash routes): #/ home · #/choose study picker · #/study/<id> chapters · #/account
+// Screens (hash routes): #/ home · #/choose study picker · #/account
 
 import * as db from './db.js';
 import * as syncer from './sync.js';
 import { startLogin, AuthError, OfflineError } from './lichess.js';
-import { userMoves } from './pgn.js';
 
 const root = document.getElementById('app');
-const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const state = {
   auth: null,          // { token, expiresAt, username }
@@ -111,7 +109,6 @@ function render() {
   if (!state.auth) return renderWelcome();
   const r = route();
   if (r.name === 'choose') return renderChoose();
-  if (r.name === 'study') return renderStudy(r.arg);
   if (r.name === 'account') return renderAccount();
   return renderHome();
 }
@@ -136,17 +133,19 @@ function renderWelcome() {
 }
 
 function renderHome() {
-  const studies = state.studies;
+  const n = state.studies.length;
   const modes = [
-    { icon: ICONS.eye, title: 'Preview', sub: 'Step through your lines' },
-    { icon: ICONS.target, title: 'Train lines', sub: 'Play your moves, the computer plays the rest' },
-    { icon: ICONS.shuffle, title: 'Random positions', sub: 'Find your move in random spots' },
+    { icon: ICONS.eye, title: 'Preview', sub: 'Browse your studies' },
+    { icon: ICONS.target, title: 'Lines', sub: 'Practice full lines' },
+    { icon: ICONS.shuffle, title: 'Positions', sub: 'Practice random positions' },
   ];
   root.innerHTML = `
-    ${topbar({ title: 'Drills', right: `<a class="icon-btn" href="#/account" aria-label="Account"><span class="avatar">${esc(initial(state.auth.username))}</span></a>` })}
+    ${topbar({
+      title: 'Chess Opening Drills',
+      subtitle: statusLine(),
+      right: `<a class="icon-btn" href="#/account" aria-label="Account"><span class="avatar">${esc(initial(state.auth.username))}</span></a>`,
+    })}
     <main class="content">
-      ${statusBar()}
-
       <h2 class="section-title">Practice</h2>
       <div class="list">
         ${modes.map((m) => `
@@ -157,97 +156,16 @@ function renderHome() {
           </button>`).join('')}
       </div>
 
-      <h2 class="section-title">Your studies${studies.length ? ` · ${studies.length}` : ''}</h2>
-      ${studies.length ? `
-        <div class="list">
-          ${studies.map(studyCard).join('')}
-        </div>
-        <div class="stack"><a class="btn block" href="#/choose">Choose studies</a></div>
-      ` : `
-        <div class="empty">
-          <p>No studies imported yet.<br>Pick which of your Lichess studies to drill.</p>
-          <a class="btn primary" href="#/choose">Choose studies</a>
-        </div>
-      `}
+      <a class="card" href="#/choose" style="margin-top:24px">
+        <span class="mode-icon neutral">${ICONS.book}</span>
+        <span class="grow">
+          <span class="title">Manage my studies</span>
+          <span class="sub" style="display:block">${n ? `${plural(n, 'study', 'studies')} loaded` : 'No studies loaded yet'}</span>
+        </span>
+        <span class="chev">${ICONS.chevron}</span>
+      </a>
     </main>`;
-  bindStatusBar();
-}
-
-function studyCard(s) {
-  const chapters = s.chapters.length;
-  const toFind = s.chapters.reduce((n, c) => n + userMoves(c).length, 0);
-  const problems = s.chapters.filter((c) => c.error).length;
-  const badges = [
-    s.missing ? '<span class="badge warn">Not on Lichess anymore</span>' : '',
-    problems ? `<span class="badge warn">${problems} with problems</span>` : '',
-  ].join(' ');
-  return `
-    <a class="card" href="#/study/${encodeURIComponent(s.id)}">
-      <span class="grow">
-        <span class="title">${esc(s.name)}</span>
-        <span class="sub" style="display:block">${plural(chapters, 'chapter')} · ${plural(toFind, 'move')} to find</span>
-        ${badges.trim() ? `<span style="display:block;margin-top:6px">${badges}</span>` : ''}
-      </span>
-      ${sideChip(studySide(s))}
-      <span class="chev">${ICONS.chevron}</span>
-    </a>`;
-}
-
-/** The side the user plays in a study (all chapters share it, see applyStudySide). */
-function studySide(s) {
-  return s.chapters[0]?.orientation || 'white';
-}
-
-function sideChip(side) {
-  return side ? `<span class="chip ${side}">${side === 'black' ? 'Black' : 'White'}</span>` : '';
-}
-
-function renderStudy(id) {
-  const s = state.studies.find((x) => x.id === id);
-  if (!s) { location.hash = '#/'; return; }
-  root.innerHTML = `
-    ${topbar({ title: esc(s.name), back: '#/' })}
-    <main class="content">
-      <p class="hint" style="margin-top:0">
-        ${plural(s.chapters.length, 'chapter')} · synced ${esc(ago(s.syncedAt))} ·
-        <a href="https://lichess.org/study/${encodeURIComponent(s.id)}" target="_blank" rel="noopener">Open on Lichess</a>
-      </p>
-      ${s.missing ? '<div class="error-box" style="margin-top:12px">This study is no longer on Lichess (deleted or made inaccessible). This is the last synced copy.</div>' : ''}
-      <div class="panel" style="margin-top:12px">
-        <div class="kv" style="align-items:center"><span>You play</span>${sideChip(studySide(s))}</div>
-      </div>
-      <p class="hint">Set by the side most chapters have on Lichess.${overruled(s) ? ` ${plural(overruled(s), 'chapter')} set differently there ${overruled(s) === 1 ? 'is' : 'are'} marked below.` : ''}</p>
-      <h2 class="section-title">Chapters</h2>
-      <div class="list">
-        ${s.chapters.map(chapterCard).join('')}
-      </div>
-    </main>`;
-}
-
-function overruled(s) {
-  return s.chapters.filter((c) => c.lichessOrientation && c.lichessOrientation !== c.orientation).length;
-}
-
-function chapterCard(c) {
-  const mine = userMoves(c).length;
-  const notes = [];
-  if (c.startFen && c.startFen !== DEFAULT_FEN) notes.push('custom start position');
-  const comments = c.moves.filter((m) => m.comment || m.shapes.length).length;
-  if (comments) notes.push(plural(comments, 'comment'));
-  const warnings = [
-    c.error ? esc(c.error) : '',
-    !c.error && mine === 0 ? `No ${c.orientation} moves to find in this chapter.` : '',
-  ].filter(Boolean);
-  const differs = c.lichessOrientation && c.lichessOrientation !== c.orientation;
-  return `
-    <div class="card">
-      <span class="grow">
-        <span class="title">${esc(c.name)}</span>
-        <span class="sub" style="display:block">${plural(mine, 'move')} to find${notes.length ? ' · ' + notes.join(' · ') : ''}</span>
-        ${differs ? `<span class="sub" style="display:block">Set to ${c.lichessOrientation} on Lichess, played as ${c.orientation} here</span>` : ''}
-        ${warnings.map((w) => `<span class="warning" style="display:block">${w}</span>`).join('')}
-      </span>
-    </div>`;
+  bindStatus();
 }
 
 function renderChoose() {
@@ -258,11 +176,11 @@ function renderChoose() {
     root.innerHTML = `
       ${topbar({ title: 'Choose studies', back: '#/' })}
       <main class="content">
-        ${statusBar()}
+        <p class="hint" style="margin-top:0">${statusLine()}</p>
         <div class="empty" style="margin-top:16px"><p>${state.syncing ? 'Loading your studies from Lichess…' : "Your study list hasn't loaded yet."}</p>
           ${state.syncing ? '' : '<button class="btn primary" id="retry">Try again</button>'}</div>
       </main>`;
-    bindStatusBar();
+    bindStatus();
     root.querySelector('#retry')?.addEventListener('click', () => runSync());
     return;
   }
@@ -282,13 +200,22 @@ function renderChoose() {
   const choices = root.querySelector('#choices');
   const save = root.querySelector('#save');
 
+  // Imported studies first, then the rest; each group most recently edited first.
+  // Based on what was imported when the screen opened, so ticking a box never makes a row jump.
+  const imported = new Set(state.selected);
+  const known = new Set(list.map((s) => s.id));
+  const gone = state.selected.filter((id) => !known.has(id))
+    .map((id) => ({ id, name: state.studies.find((s) => s.id === id)?.name || id, gone: true }));
+  const byEdit = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
+  const ordered = [
+    ...gone,
+    ...list.filter((s) => imported.has(s.id)).sort(byEdit),
+    ...list.filter((s) => !imported.has(s.id)).sort(byEdit),
+  ];
+
   const drawChoices = () => {
     const q = state.query.trim().toLowerCase();
-    const known = new Set(list.map((s) => s.id));
-    const gone = [...state.draft].filter((id) => !known.has(id))
-      .map((id) => ({ id, name: state.studies.find((s) => s.id === id)?.name || id, gone: true }));
-    const items = [...gone, ...[...list].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))]
-      .filter((s) => !q || s.name.toLowerCase().includes(q));
+    const items = ordered.filter((s) => !q || s.name.toLowerCase().includes(q));
     choices.innerHTML = items.length ? items.map((s) => `
       <button class="card" role="checkbox" aria-checked="${state.draft.has(s.id)}" data-id="${esc(s.id)}">
         <span class="check">${ICONS.check}</span>
@@ -348,38 +275,41 @@ function renderAccount() {
 
 // --- Pieces ------------------------------------------------------------------------
 
-function topbar({ title, back, right = '' }) {
+function topbar({ title, subtitle = '', back, right = '' }) {
   return `
-    <header class="topbar">
+    <header class="topbar${subtitle ? ' tall' : ''}">
       ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${ICONS.back}</a>` : '<span style="width:4px"></span>'}
-      <h1>${title}</h1>
+      <div class="titles">
+        <h1>${title}</h1>
+        ${subtitle}
+      </div>
       ${right}
     </header>`;
 }
 
-function statusBar() {
+/** Sync state as one short line (shown under the Home title). No times: those are on Account. */
+function statusLine() {
   const err = state.syncError;
+  let cls = '', text, action = '';
   if (state.syncing) {
     const { done, total, name } = state.syncing;
-    const text = total ? `Syncing ${done + 1} of ${total} · ${esc(name)}` : 'Checking Lichess for changes…';
-    return `<div class="status busy"><span class="dot"></span><span class="grow">${text}</span></div>`;
+    cls = 'busy';
+    text = total ? `Syncing ${done + 1} of ${total} · ${esc(name)}` : 'Checking Lichess for changes…';
+  } else if (err instanceof AuthError) {
+    cls = 'warn'; text = esc(err.message); action = '<button data-act="relogin">Log in</button>';
+  } else if (err instanceof OfflineError) {
+    cls = 'warn'; text = 'Offline · using your saved studies'; action = '<button data-act="retry">Retry</button>';
+  } else if (err) {
+    cls = 'warn'; text = esc(err.message); action = '<button data-act="retry">Retry</button>';
+  } else if (state.lastSync?.at) {
+    cls = 'ok'; text = 'Up to date';
+  } else {
+    text = 'Not synced yet'; action = '<button data-act="retry">Sync</button>';
   }
-  if (err instanceof AuthError) {
-    return `<div class="status warn"><span class="dot"></span><span class="grow">${esc(err.message)}</span><button data-act="relogin">Log in</button></div>`;
-  }
-  if (err instanceof OfflineError) {
-    return `<div class="status warn"><span class="dot"></span><span class="grow">Offline · using your saved studies</span><button data-act="retry">Retry</button></div>`;
-  }
-  if (err) {
-    return `<div class="status warn"><span class="dot"></span><span class="grow">${esc(err.message)}</span><button data-act="retry">Retry</button></div>`;
-  }
-  if (state.lastSync?.at) {
-    return `<div class="status ok"><span class="dot"></span><span class="grow">Up to date · synced ${esc(ago(state.lastSync.at))}</span></div>`;
-  }
-  return `<div class="status"><span class="dot"></span><span class="grow">Not synced yet</span><button data-act="retry">Sync</button></div>`;
+  return `<span class="status-line ${cls}"><span class="dot"></span><span class="text">${text}</span>${action}</span>`;
 }
 
-function bindStatusBar() {
+function bindStatus() {
   root.querySelector('[data-act="retry"]')?.addEventListener('click', () => runSync());
   root.querySelector('[data-act="relogin"]')?.addEventListener('click', () => startLogin());
 }
@@ -415,6 +345,7 @@ const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const ICONS = {
   back: svg('<path d="M15 18l-6-6 6-6"/>'),
   chevron: svg('<path d="M9 18l6-6-6-6"/>'),
+  book: svg('<path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2.5z"/><path d="M9 7h7"/><path d="M9 11h5"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>'),
   eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
