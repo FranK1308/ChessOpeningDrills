@@ -300,6 +300,8 @@ cg-board {
 }
 cg-board square.last-move { background-color: rgba(155, 199, 0, 0.41); }
 .cg-wrap coords { font-size: 10px; font-weight: 700; color: rgba(40, 55, 64, 0.75); }
-.cg-wrap coords.ranks { left: auto; right: 2px; top: 1px; }
+/* Rank numbers in the top-right corner of each square, like Lichess. */
+.cg-wrap coords.ranks { left: auto; right: 3px; top: 0; height: 100%; width: auto; }
+.cg-wrap coords.ranks coord { flex: 1 1 0; transform: none; padding-top: 2px; line-height: 1; text-align: right; }
 .cg-wrap coords.files { bottom: 0; left: 3px; text-transform: none; }
 .cg-wrap coords.files coord { text-align: left; }
