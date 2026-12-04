@@ -253,6 +253,10 @@ button.card:active, a.card:active { transform: scale(0.99); }
 @media (prefers-color-scheme: dark) { .group { background: #212427; } }
 .list.tight { gap: 6px; }
 .group-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.group-head { color: var(--text); text-decoration: none; border-radius: 12px; }
+.group-head:active { background: var(--surface); }
+.group-head .change { flex: none; color: var(--accent); font-size: 14px; font-weight: 600; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-head .grow { flex: 1; min-width: 0; }
 .group-head .title { font-weight: 600; }
 .group-head .sub { color: var(--muted); font-size: 13px; }
@@ -347,6 +351,63 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .footer .btn svg { width: 24px; height: 24px; }
 .footer .btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .btn.cooldown { opacity: 0.6; transition: opacity 0.2s; }
+
+/* --- Practice sets ---------------------------------------------------------- */
+.set-row { display: flex; align-items: center; gap: 4px; }
+.set-row .card { flex: 1; min-width: 0; }
+.card .count { flex: none; color: var(--muted); font-size: 13px; }
+.set-edit { flex: none; color: var(--muted); }
+.set-edit svg { width: 20px; height: 20px; }
+.btn.dashed {
+  border: 1.5px dashed var(--line); background: transparent; color: var(--accent); min-height: 48px;
+}
+.btn.dashed svg { width: 18px; height: 18px; }
+.btn.block.danger { color: var(--danger); }
+
+.field-label {
+  display: block; margin: 18px 4px 6px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
+}
+.field-label:first-child { margin-top: 4px; }
+.field {
+  display: block; width: 100%; box-sizing: border-box; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  color: var(--text); font: inherit; outline: none; resize: none;
+}
+input.field { font-weight: 600; }
+textarea.field { font-size: 15px; line-height: 1.4; }
+.field:focus { border-color: var(--accent); }
+
+/* Study → Section → Line tree with tri-state ticks. */
+.tree { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 4px; }
+@media (prefers-color-scheme: dark) { .tree { background: #212427; } }
+.tree-row { display: flex; align-items: center; gap: 2px; min-height: 48px; }
+.tree-row.divided { border-top: 1px solid var(--line); }
+.tree-row.level1 { padding-left: 22px; }
+.tree-row.level2 { padding-left: 44px; }
+.tick {
+  flex: none; width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer;
+  display: grid; place-items: center; color: var(--accent-text);
+}
+.tick::before { content: ""; grid-area: 1 / 1; width: 24px; height: 24px; box-sizing: border-box; border-radius: 7px; border: 2px solid var(--line); }
+.tick.all::before { background: var(--accent); border-color: var(--accent); }
+.tick.some::before { background: color-mix(in srgb, var(--accent) 45%, var(--line)); border-color: transparent; }
+.tick svg { grid-area: 1 / 1; width: 15px; height: 15px; position: relative; }
+.tick.some svg { color: var(--text); }
+.tree-open {
+  flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px;
+  padding: 0 10px 0 2px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer;
+}
+.tree-open .grow { flex: 1; min-width: 0; }
+.tree-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level0 .tree-name { font-weight: 700; }
+.level1 .tree-name { font-weight: 600; }
+.level2 .tree-name { font-size: 15px; color: var(--muted); }
+.tree-sub { display: block; color: var(--muted); font-size: 13px; }
+.tree-row .chip { padding: 2px 8px; font-size: 12px; }
+.tree-chev { flex: none; color: var(--muted); display: grid; transition: transform 0.15s; }
+.tree-chev svg { width: 18px; height: 18px; }
+.tree-chev.open { transform: rotate(90deg); }
 
 /* --- Board: the user's Lichess colors (light #dee3e6, dark #8ca2ad) -------- */
 cg-board {

@@ -54,12 +54,20 @@ API endpoints (tested 2026-12-03 with a public study; browser access from anothe
    I play the correct move, then the next random position follows, and so on.
    Same rules as mode 2 for wrong moves, hints and comments.
 
-**Choosing what to train** (modes 2 and 3): from the imported studies. I'll describe the exact procedure when we get there.
+**Choosing what to train** (modes 2 and 3): **practice sets** (built 2026-12-04; see the
+"Practice sets" page of the design canvas).
+- Home shows "Practicing from <sets> · N lines"; tapping it opens the Practice sets screen.
+- Tick one or more sets. Built-in: All, All White, All Black, one per study. Plus my own sets.
+- Several sets together make **one pool of lines, each line once** (no double counting).
+- **My own sets** (Edit set screen): name, description, and a tree Study → Section → Line with tickboxes
+  (✓ all / – some / empty none). Studies show "x of y sections" while every section is fully in or out,
+  otherwise "x of y lines". Ticked whole studies/sections pick up lines added later on Lichess.
+- **Saving:** only the button at the bottom saves (the set, or the set selection). Going back discards changes
+  (asks "Discard your changes?" first if something changed). **Built 2026-12-04.**
 
 ## Later
 
 - **Section starting moves.** Use a section header's own moves and comments (e.g. show them in Preview).
-- **Sections in practice sets**, e.g. "Staunton Gambit only".
 - **Mode 3 weighting.** Refine the random picks instead of purely random: some positions come up more often in
   real games, and some lines go deeper than others.
 - Branching lines: several replies saved in one position.

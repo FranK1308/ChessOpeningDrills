@@ -16,6 +16,7 @@ const APP_FILES = [
   './js/ui.js',
   './js/board.js',
   './js/preview.js',
+  './js/sets.js',
   './vendor/chess.js',
   './vendor/chessground/chessground.min.js',
   './vendor/chessground/chessground.base.css',

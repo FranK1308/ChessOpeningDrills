@@ -1,9 +1,11 @@
 // Drills: app shell, screens and navigation.
 // Screens (hash routes): #/ home · #/choose study picker · #/account · #/preview… (see preview.js)
+// · #/sets and #/set/<id|new> (practice sets, see sets.js)
 
 import * as db from './db.js';
 import * as syncer from './sync.js';
 import * as preview from './preview.js';
+import * as sets from './sets.js';
 import { startLogin, AuthError, OfflineError } from './lichess.js';
 import { esc, plural, initial, ago, ICONS, topbar } from './ui.js';
 
@@ -20,6 +22,8 @@ const state = {
   loginError: null,
   draft: null,         // Set of ids while the picker is open
   query: '',
+  mySets: [],          // my own practice sets (recipes, see sets.js)
+  activeSets: ['all'], // the selection Lines and Positions practice
 };
 
 // --- Boot ----------------------------------------------------------------------
@@ -54,7 +58,23 @@ async function loadState() {
   state.lastSync = (await db.get('kv', 'lastSync')) || null;
   state.studies = (await db.getAll('studies'))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  state.mySets = (await db.get('kv', 'mySets')) || [];
+  const active = sets.cleanRefs((await db.get('kv', 'activeSets')) || ['all'], state.studies, state.mySets);
+  state.activeSets = active.length ? active : ['all'];
 }
+
+const setsCtx = () => ({
+  studies: state.studies,
+  mySets: state.mySets,
+  active: state.activeSets,
+  saveActive: (refs) => { state.activeSets = refs; db.put('kv', 'activeSets', refs); },
+  saveMySets: (list) => { state.mySets = list; db.put('kv', 'mySets', list); },
+  removeActiveRef: (ref) => {
+    const left = state.activeSets.filter((r) => r !== ref);
+    state.activeSets = left.length ? left : ['all'];
+    db.put('kv', 'activeSets', state.activeSets);
+  },
+});
 
 async function runSync() {
   if (!state.auth || syncer.isSyncing()) return;
@@ -104,7 +124,12 @@ function route() {
 
 function onRouteChange() {
   const r = route();
+  root.onclick = null; // screens that use a click handler set their own
   if (!(r.name === 'preview' && r.arg)) preview.leaveLine();
+  // Unsaved set changes are dropped when leaving the sets screens (going to the editor keeps
+  // the selection being made; coming back from the editor drops the edit).
+  if (r.name === 'sets') sets.resetDrafts({ keepPick: true });
+  else if (r.name !== 'set') sets.resetDrafts();
   if (r.name === 'choose') {
     state.draft = new Set(state.selected);
     state.query = '';
@@ -119,6 +144,8 @@ function render() {
   if (r.name === 'choose') return renderChoose();
   if (r.name === 'account') return renderAccount();
   if (r.name === 'preview') return renderPreview(r);
+  if (r.name === 'sets') return sets.renderSets(root, setsCtx());
+  if (r.name === 'set') return sets.renderSetEditor(root, setsCtx(), r.arg || 'new');
   return renderHome();
 }
 
@@ -150,6 +177,7 @@ function renderWelcome() {
 
 function renderHome() {
   const n = state.studies.length;
+  const practice = sets.summary(state.activeSets, state.studies, state.mySets);
   const modes = [
     { icon: ICONS.target, title: 'Lines', sub: 'Practice full lines' },
     { icon: ICONS.shuffle, title: 'Positions', sub: 'Practice random positions' },
@@ -163,14 +191,15 @@ function renderHome() {
     <main class="content">
       <h2 class="section-title">Choose variant</h2>
       <div class="group">
-        <div class="group-head" aria-disabled="true">
+        <a class="group-head" href="#/sets">
           <span class="mode-icon neutral">${ICONS.layers}</span>
           <span class="grow">
             <span class="sub" style="display:block">Practicing from</span>
-            <span class="title" style="display:block">All studies</span>
+            <span class="title ellipsis" style="display:block">${esc(practice.label)}</span>
+            <span class="sub" style="display:block">${plural(practice.count, 'line')}</span>
           </span>
-          <span class="badge">Soon</span>
-        </div>
+          <span class="change">Change</span>
+        </a>
         <div class="group-divider"><span>Used by</span></div>
         <div class="list tight">
           ${modes.map((m) => `
