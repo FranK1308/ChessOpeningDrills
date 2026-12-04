@@ -107,11 +107,9 @@ export function renderLine(root, study, groupKey) {
   root.innerHTML = `
     ${topbar({ title: esc(title), back, right: homeButton() })}
     <div class="line-switch">
-      <button class="icon-btn" id="prevLine" aria-label="Previous line">${ICONS.back}</button>
       <div class="line-name" id="lineSwipe" role="button" aria-haspopup="listbox" aria-expanded="false" tabindex="0">
         <span class="name" id="lineName"></span><span class="count" id="lineCount"></span>
       </div>
-      <button class="icon-btn" id="nextLine" aria-label="Next line">${ICONS.chevron}</button>
       <div class="line-menu" id="lineMenu" role="listbox" hidden>${lineMenu(isAll ? groups : null, lines)}</div>
     </div>
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
@@ -140,8 +138,6 @@ export function renderLine(root, study, groupKey) {
       b.classList.toggle('current', on);
       b.setAttribute('aria-selected', on);
     });
-    $('prevLine').disabled = viewer.line === 0;
-    $('nextLine').disabled = viewer.line === lines.length - 1;
 
     $('moves').innerHTML = [
       `<button class="mv${step === 0 ? ' current' : ''}" data-step="0">Start</button>`,
@@ -178,8 +174,6 @@ export function renderLine(root, study, groupKey) {
     draw();
   };
 
-  $('prevLine').onclick = () => goLine(-1);
-  $('nextLine').onclick = () => goLine(1);
 
   // The line name: swipe left = next line, swipe right = previous line, tap = list of lines.
   const menu = $('lineMenu');
