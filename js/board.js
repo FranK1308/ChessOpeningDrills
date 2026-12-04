@@ -51,6 +51,14 @@ export function createBoard(el, pos, { onUserMove } = {}) {
   const onResize = () => cg.redrawAll();
   window.addEventListener('resize', onResize);
   let fen = pos.fen;
+  // Set the arrows/circles and redraw that layer right away from scratch. chessground skips the
+  // redraw when it thinks nothing changed, and its drawing could get out of step with its state:
+  // arrows from the previous drill stayed on screen though none were set (seen on Android).
+  const setShapes = (list) => {
+    cg.setAutoShapes(list || []);
+    cg.state.drawable.prevSvgHash = '#stale';
+    cg.state.dom.redrawNow();
+  };
   return {
     /**
      * Show a position. `instant` skips the piece animation and the sound (e.g. when switching lines);
@@ -62,7 +70,7 @@ export function createBoard(el, pos, { onUserMove } = {}) {
       fen = next.fen;
       if (instant) cg.set({ animation: { enabled: false } });
       cg.set({ fen: next.fen, orientation: next.orientation, lastMove: next.lastMove });
-      if (next.shapes) cg.setAutoShapes(next.shapes);
+      setShapes(next.shapes);
       if (instant) cg.set({ animation: ANIMATION });
     },
     /** Let the user move pieces of `color` (white/black) to `dests` (Map from → [to]). */
@@ -74,12 +82,13 @@ export function createBoard(el, pos, { onUserMove } = {}) {
       cg.set({ movable: { color: undefined, dests: new Map() } });
       cg.selectSquare(null);
     },
-    shapes(list) { cg.setAutoShapes(list || []); },
-    /** TEMPORARY (stray-arrow hunt): what the board is drawing right now. */
+    shapes(list) { setShapes(list); },
+    /** TEMPORARY (stray-arrow hunt): what the board is drawing right now ("svg" = shapes on screen). */
     debugShapes() {
       const d = cg.state.drawable;
       const fmt = (l) => (l || []).map((s) => `${s.orig}${s.dest || ''}`).join(',') || '-';
-      return `auto ${fmt(d.autoShapes)} · user ${fmt(d.shapes)} · draw ${d.enabled ? 'ON' : 'off'}${d.current ? ' (drawing)' : ''}`;
+      const onScreen = el.querySelectorAll('svg.cg-shapes > g > g, svg.cg-custom-svgs > g > g').length;
+      return `auto ${fmt(d.autoShapes)} · user ${fmt(d.shapes)} · svg ${onScreen} · draw ${d.enabled ? 'ON' : 'off'}${d.current ? ' (drawing)' : ''}`;
     },
     destroy() {
       window.removeEventListener('resize', onResize);
