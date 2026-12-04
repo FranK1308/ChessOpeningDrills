@@ -21,9 +21,12 @@ export function createBoard(el, pos) {
   const onResize = () => cg.redrawAll();
   window.addEventListener('resize', onResize);
   return {
-    set(next) {
+    /** Show a position. `instant` skips the piece animation (e.g. when switching lines). */
+    set(next, { instant = false } = {}) {
+      if (instant) cg.set({ animation: { enabled: false } });
       cg.set({ fen: next.fen, orientation: next.orientation, lastMove: next.lastMove });
       cg.setAutoShapes(next.shapes || []);
+      if (instant) cg.set({ animation: { enabled: true, duration: 180 } });
     },
     destroy() {
       window.removeEventListener('resize', onResize);

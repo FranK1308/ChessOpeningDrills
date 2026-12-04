@@ -51,6 +51,14 @@ export function renderSections(root, study) {
     ${topbar({ title: esc(study.name), back: '#/preview', right: homeButton() })}
     <main class="content">
       <div class="list">
+        <a class="card" href="${base}/all" style="margin-bottom:8px">
+          <span class="mode-icon">${ICONS.layers}</span>
+          <span class="grow">
+            <span class="title">All sections</span>
+            <span class="sub" style="display:block">${plural(total, 'line')}</span>
+          </span>
+          <span class="chev">${ICONS.chevron}</span>
+        </a>
         ${groups.map((g, i) => g.chapters.length ? `
           <a class="card" href="${base}/${i}">
             <span class="grow">
@@ -65,14 +73,6 @@ export function renderSections(root, study) {
               <span class="sub" style="display:block">No lines yet</span>
             </span>
           </div>`).join('')}
-        <a class="card" href="${base}/all" style="margin-top:8px">
-          <span class="mode-icon">${ICONS.layers}</span>
-          <span class="grow">
-            <span class="title">All sections</span>
-            <span class="sub" style="display:block">${plural(total, 'line')}</span>
-          </span>
-          <span class="chev">${ICONS.chevron}</span>
-        </a>
       </div>
     </main>`;
 }
@@ -106,6 +106,7 @@ export function renderLine(root, study, groupKey) {
 
   root.innerHTML = `
     ${topbar({ title: esc(title), back, right: homeButton() })}
+    <div class="stage" id="stage">
     <div class="line-switch">
       <button class="line-name" id="lineSwipe" aria-haspopup="listbox" aria-expanded="false">
         <span class="row">
@@ -121,6 +122,7 @@ export function renderLine(root, study, groupKey) {
       <div class="moves" id="moves"></div>
       <div class="comment" id="comment" hidden></div>
     </main>
+    </div>
     <div class="footer"><div class="inner">
       <button class="btn" id="prev" aria-label="Previous move" style="flex:1">${ICONS.back}</button>
       <button class="btn primary" id="next" style="flex:2"></button>
@@ -129,7 +131,7 @@ export function renderLine(root, study, groupKey) {
   const $ = (id) => root.querySelector(`#${id}`);
   viewer.board = createBoard($('board'), position(lines[viewer.line], viewer.step));
 
-  const draw = () => {
+  const draw = ({ instant = false } = {}) => {
     const chapter = lines[viewer.line];
     const last = chapter.moves.length;
     viewer.step = Math.min(viewer.step, last);
@@ -171,17 +173,42 @@ export function renderLine(root, study, groupKey) {
     else next.innerHTML = 'Back to sections';
     next.dataset.mode = !atEnd ? 'move' : !lastLine ? 'line' : 'done';
 
-    viewer.board.set(position(chapter, step));
+    viewer.board.set(position(chapter, step), { instant });
     root.querySelector('.mv.current')?.scrollIntoView({ block: 'nearest' });
   };
 
-  const goLine = (d) => {
-    const n = viewer.line + d;
-    if (n < 0 || n >= lines.length) return;
-    viewer.line = n;
-    viewer.step = 0;
-    draw();
+  // Switching line slides the whole line (header, board, moves) like a card:
+  // out in the swipe direction, the new one in from the other side.
+  let sliding = false;
+  const showLine = async (n) => {
+    if (n < 0 || n >= lines.length || n === viewer.line || sliding) return;
+    const dir = n > viewer.line ? 1 : -1; // 1 = next: content moves left
+    const apply = () => { viewer.line = n; viewer.step = 0; draw({ instant: true }); };
+    const stage = $('stage');
+    if (!stage.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+    // Never wait longer than the animation should take (e.g. if the app is backgrounded mid-slide).
+    const run = (frames, opts) => {
+      const a = stage.animate(frames, opts);
+      const timeout = new Promise((r) => setTimeout(r, opts.duration + 120));
+      return Promise.race([a.finished, timeout]).catch(() => {}).finally(() => a.cancel());
+    };
+    sliding = true;
+    try {
+      await run(
+        [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-dir * 35}%)`, opacity: 0 }],
+        { duration: 130, easing: 'ease-in', fill: 'forwards' },
+      );
+      apply();
+      await run(
+        [{ transform: `translateX(${dir * 35}%)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }],
+        { duration: 190, easing: 'ease-out' },
+      );
+    } finally {
+      if (viewer.line !== n) apply();
+      sliding = false;
+    }
   };
+  const goLine = (d) => showLine(viewer.line + d);
 
   // Tap the line name = list of lines.
   const menu = $('lineMenu');
@@ -211,10 +238,8 @@ export function renderLine(root, study, groupKey) {
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('[data-line]');
     if (!b) return;
-    viewer.line = Number(b.dataset.line);
-    viewer.step = 0;
     setMenu(false);
-    draw();
+    showLine(Number(b.dataset.line));
   });
   // Close the list when tapping anywhere else.
   root.onpointerdown = (e) => {
