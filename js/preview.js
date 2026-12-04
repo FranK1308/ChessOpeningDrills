@@ -106,7 +106,6 @@ export function renderLine(root, study, groupKey) {
 
   root.innerHTML = `
     ${topbar({ title: esc(title), back, right: homeButton() })}
-    <div class="stage" id="stage">
     <div class="line-switch">
       <button class="line-name" id="lineSwipe" aria-haspopup="listbox" aria-expanded="false">
         <span class="row">
@@ -117,6 +116,7 @@ export function renderLine(root, study, groupKey) {
       </button>
       <div class="line-menu" id="lineMenu" role="listbox" hidden>${lineMenu(isAll ? groups : null, lines)}</div>
     </div>
+    <div class="stage" id="stage">
     <div class="board-wrap"><div class="cg-wrap" id="board"></div></div>
     <main class="content viewer has-footer">
       <div class="moves" id="moves"></div>
@@ -131,24 +131,35 @@ export function renderLine(root, study, groupKey) {
   const $ = (id) => root.querySelector(`#${id}`);
   viewer.board = createBoard($('board'), position(lines[viewer.line], viewer.step));
 
-  const draw = ({ instant = false } = {}) => {
-    const chapter = lines[viewer.line];
-    const last = chapter.moves.length;
-    viewer.step = Math.min(viewer.step, last);
-    const step = viewer.step;
-
-    $('lineName').textContent = lineLabel(chapter);
+  // The line header stays put (it never slides); its progress bar moves smoothly.
+  const drawHeader = () => {
+    $('lineName').textContent = lineLabel(lines[viewer.line]);
     $('lineCount').textContent = `${viewer.line + 1} / ${lines.length}`;
     // Up to 12 lines: one segment per line. More: one bar that fills up (no hairline segments).
-    $('lineProgress').innerHTML = lines.length <= 12
-      ? lines.map((_, i) => `<span class="seg${i === viewer.line ? ' on' : i < viewer.line ? ' done' : ''}"></span>`).join('')
-      : `<span class="fill" style="width:${((viewer.line + 1) / lines.length) * 100}%"></span>`;
-    $('lineProgress').classList.toggle('bar', lines.length > 12);
+    // Updated in place (not rebuilt) so the CSS transitions can animate the change.
+    const p = $('lineProgress');
+    const many = lines.length > 12;
+    p.classList.toggle('bar', many);
+    if (many) {
+      if (!p.querySelector('.fill')) p.innerHTML = '<span class="fill"></span>';
+      p.firstChild.style.width = `${((viewer.line + 1) / lines.length) * 100}%`;
+    } else {
+      if (p.children.length !== lines.length) p.innerHTML = lines.map(() => '<span class="seg"></span>').join('');
+      [...p.children].forEach((s, i) => { s.className = `seg${i === viewer.line ? ' on' : i < viewer.line ? ' done' : ''}`; });
+    }
     root.querySelectorAll('#lineMenu [data-line]').forEach((b) => {
       const on = Number(b.dataset.line) === viewer.line;
       b.classList.toggle('current', on);
       b.setAttribute('aria-selected', on);
     });
+  };
+
+  const draw = ({ instant = false } = {}) => {
+    const chapter = lines[viewer.line];
+    const last = chapter.moves.length;
+    viewer.step = Math.min(viewer.step, last);
+    const step = viewer.step;
+    drawHeader();
 
     $('moves').innerHTML = [
       `<button class="mv${step === 0 ? ' current' : ''}" data-step="0">Start</button>`,
@@ -183,7 +194,13 @@ export function renderLine(root, study, groupKey) {
   const showLine = async (n) => {
     if (n < 0 || n >= lines.length || n === viewer.line || sliding) return;
     const dir = n > viewer.line ? 1 : -1; // 1 = next: content moves left
-    const apply = () => { viewer.line = n; viewer.step = 0; draw({ instant: true }); };
+    // The header (name, count, progress bar) switches right away and animates in place;
+    // only the board and moves slide.
+    viewer.line = n;
+    viewer.step = 0;
+    drawHeader();
+    let applied = false;
+    const apply = () => { applied = true; draw({ instant: true }); };
     const stage = $('stage');
     if (!stage.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
     // Never wait longer than the animation should take (e.g. if the app is backgrounded mid-slide).
@@ -196,15 +213,15 @@ export function renderLine(root, study, groupKey) {
     try {
       await run(
         [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-dir * 35}%)`, opacity: 0 }],
-        { duration: 130, easing: 'ease-in', fill: 'forwards' },
+        { duration: 90, easing: 'ease-in', fill: 'forwards' },
       );
       apply();
       await run(
         [{ transform: `translateX(${dir * 35}%)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }],
-        { duration: 190, easing: 'ease-out' },
+        { duration: 140, easing: 'ease-out' },
       );
     } finally {
-      if (viewer.line !== n) apply();
+      if (!applied) apply();
       sliding = false;
     }
   };
