@@ -331,7 +331,7 @@ button.card:active, a.card:active { transform: scale(0.99); }
   background: var(--surface); border: 1px solid var(--line);
 }
 .footer .btn svg { width: 24px; height: 24px; }
-.btn.cooldown { opacity: 0.6; transition: opacity 0.2s; }
+.footer .btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* --- Board: the user's Lichess colors (light #dee3e6, dark #8ca2ad) -------- */
 cg-board {

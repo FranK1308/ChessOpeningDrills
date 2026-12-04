@@ -265,26 +265,36 @@ export function renderLine(root, study, groupKey) {
     // Swipes start anywhere except the top bar (and not inside the open line list, which scrolls).
     start = e.target.closest('.topbar, .line-menu') ? null : { x: e.clientX, y: e.clientY };
   };
-  $('prev').onclick = () => { if (viewer.step > 0) { viewer.step--; draw(); } };
-  // Tapping fast through the moves shouldn't spill into the next line: after reaching the end
-  // with the next-move button, "Next line" ignores taps for a short moment.
-  let lockUntil = 0;
-  $('next').onclick = (e) => {
-    const btn = e.currentTarget;
-    const mode = btn.dataset.mode;
-    if (mode === 'move') {
-      viewer.step++;
-      draw();
-      if (btn.dataset.mode !== 'move') {
-        lockUntil = Date.now() + 700;
-        btn.classList.add('cooldown');
-        setTimeout(() => btn.classList.remove('cooldown'), 700);
-      }
-      return;
-    }
-    if (Date.now() < lockUntil) return;
-    if (mode === 'line') goLine(1); else location.hash = back;
+  $('prev').onclick = () => {
+    if (held) { held = false; return; }
+    if (viewer.step > 0) { viewer.step--; draw(); }
   };
+  $('next').onclick = (e) => {
+    if (held) { held = false; return; } // the tap that ended a long press does nothing more
+    const mode = e.currentTarget.dataset.mode;
+    if (mode === 'move') { viewer.step++; draw(); } else if (mode === 'line') goLine(1); else location.hash = back;
+  };
+
+  // Hold ▶ = jump to the end of the line, hold ◀ = back to the start.
+  let held = false;
+  const holdToJump = (btn, jump) => {
+    let timer = null;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    btn.addEventListener('pointerdown', () => {
+      held = false;
+      timer = setTimeout(() => { timer = null; held = true; jump(); }, 450);
+    });
+    btn.addEventListener('pointerup', cancel);
+    btn.addEventListener('pointerleave', cancel);
+    btn.addEventListener('pointercancel', cancel);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault()); // no long-press menu
+  };
+  holdToJump($('next'), () => {
+    if ($('next').dataset.mode !== 'move') return;
+    viewer.step = lines[viewer.line].moves.length;
+    draw();
+  });
+  holdToJump($('prev'), () => { viewer.step = 0; draw(); });
   $('moves').onclick = (e) => {
     const b = e.target.closest('[data-step]');
     if (b) { viewer.step = Number(b.dataset.step); draw(); }
