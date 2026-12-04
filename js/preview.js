@@ -191,9 +191,10 @@ export function renderLine(root, study, groupKey) {
   // Switching line slides the whole line (header, board, moves) like a card:
   // out in the swipe direction, the new one in from the other side.
   let sliding = false;
-  const showLine = async (n) => {
+  // `neutral` (picking from the list): a plain fade, no left/right movement.
+  const showLine = async (n, { neutral = false } = {}) => {
     if (n < 0 || n >= lines.length || n === viewer.line || sliding) return;
-    const dir = n > viewer.line ? 1 : -1; // 1 = next: content moves left
+    const dir = neutral ? 0 : n > viewer.line ? 1 : -1; // 1 = next: content moves left
     // The header (name, count, progress bar) switches right away and animates in place;
     // only the board and moves slide.
     viewer.line = n;
@@ -256,7 +257,7 @@ export function renderLine(root, study, groupKey) {
     const b = e.target.closest('[data-line]');
     if (!b) return;
     setMenu(false);
-    showLine(Number(b.dataset.line));
+    showLine(Number(b.dataset.line), { neutral: true });
   });
   // Close the list when tapping anywhere else.
   root.onpointerdown = (e) => {
@@ -265,9 +266,24 @@ export function renderLine(root, study, groupKey) {
     start = e.target.closest('.topbar, .line-menu') ? null : { x: e.clientX, y: e.clientY };
   };
   $('prev').onclick = () => { if (viewer.step > 0) { viewer.step--; draw(); } };
+  // Tapping fast through the moves shouldn't spill into the next line: after reaching the end
+  // with the next-move button, "Next line" ignores taps for a short moment.
+  let lockUntil = 0;
   $('next').onclick = (e) => {
-    const mode = e.currentTarget.dataset.mode;
-    if (mode === 'move') { viewer.step++; draw(); } else if (mode === 'line') goLine(1); else location.hash = back;
+    const btn = e.currentTarget;
+    const mode = btn.dataset.mode;
+    if (mode === 'move') {
+      viewer.step++;
+      draw();
+      if (btn.dataset.mode !== 'move') {
+        lockUntil = Date.now() + 700;
+        btn.classList.add('cooldown');
+        setTimeout(() => btn.classList.remove('cooldown'), 700);
+      }
+      return;
+    }
+    if (Date.now() < lockUntil) return;
+    if (mode === 'line') goLine(1); else location.hash = back;
   };
   $('moves').onclick = (e) => {
     const b = e.target.closest('[data-step]');
