@@ -407,11 +407,19 @@ function draw() {
 
   const canHint = cur.phase === 'mine' && cur.hint < 2;
   const label = cur.hint === 0 ? 'Hint' : cur.hint === 1 ? 'Show the move' : 'Hint shown';
-  // Drill done: just Continue (play the rest of the line) / Next drill, no ‹ ›. Line over: Next drill.
-  if (cur.phase === 'done' || cur.phase === 'end') {
-    $('psFooter').innerHTML = `<div class="step-row">${cur.phase === 'done'
-      ? '<button class="btn grow" data-act="more">Continue</button><button class="btn primary grow" data-act="nextdrill">Next drill</button>'
-      : `<button class="btn primary grow" data-act="nextdrill">Next drill ${ICONS.arrowRight}</button>`}</div>`;
+  // Drill done: just Continue (play the rest of the line) / Next drill, no ‹ ›.
+  if (cur.phase === 'done') {
+    $('psFooter').innerHTML = '<div class="step-row"><button class="btn grow" data-act="more">Continue</button><button class="btn primary grow" data-act="nextdrill">Next drill</button></div>';
+    return;
+  }
+  // Line over (after Continue): ‹ › to look through it, and Next drill (also while looking back).
+  if (cur.phase === 'end') {
+    $('psFooter').innerHTML = stepRow({
+      viewing: false,
+      canBack: viewing ? cur.view > 0 : cur.idx > 0,
+      canFwd: viewing,
+      main: `<button class="btn primary grow" data-act="nextdrill">Next drill ${ICONS.arrowRight}</button>`,
+    });
     return;
   }
   $('psFooter').innerHTML = stepRow({

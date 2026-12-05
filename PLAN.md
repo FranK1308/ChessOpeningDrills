@@ -79,7 +79,8 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
      The move list shows just those moves.
    - **After the drill's last right move:** its comment (if any) just stays up and the buttons become
      **Continue** (play the rest of the line: my moves still asked, nothing counts towards the streak or the
-     record) and **Next drill**. When the line runs out after Continue, only Next drill is left.
+     record) and **Next drill**. When the line runs out after Continue, ‹ › and Next drill are left
+     (the moves can still be looked through).
    - **Looking back:** tap any played move, or ‹ ›, to see that position with its comment and arrows again
      (all moves from move 1 are listed); Continue returns to the live position. Same in Lines.
    - **Session:** endless, with a **streak** counter (positions right first try in a row; a miss or hint resets it).
@@ -112,7 +113,9 @@ On/off switch on the Account screen. On iPhone it follows the silent switch.
 1. **Stats** (next up): use the right/wrong record of every move.
 2. Then **smarter picking** in Positions and Streaks (weighting, misses sooner), based on the stats.
 
-Open: stray arrows in Lines (collecting data with the temporary readout under the board).
+Open: stray arrows — cause found 2026-12-04 (chessground's arrow layer got out of step with its
+state; fixed by redrawing it whenever the arrows change). Watching with the temporary readout
+(now shows `svg N` = arrows actually drawn); remove the readout once it stays clean.
 
 ## Later
 

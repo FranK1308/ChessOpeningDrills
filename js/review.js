@@ -4,7 +4,8 @@
 
 import { ICONS } from './ui.js';
 
-export const canReview = (phase) => phase === 'mine' || phase === 'check';
+// 'end' = Streaks/Positions after "Continue" reached the end of the line.
+export const canReview = (phase) => phase === 'mine' || phase === 'check' || phase === 'end';
 
 /** The footer row: ‹ › and, while looking back, "Continue" in place of `main` (the Hint button). */
 export function stepRow({ viewing, canBack, canFwd, main }) {
